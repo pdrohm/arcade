@@ -1,6 +1,6 @@
 'use strict';
 // TV do BALLISTIX (shared/bash/tv.js). Roda na TV da sala (Chrome 47): ES5 puro.
-// Quadra quadrada vista em 3/4: cada lado é o gol de alguém, com o placar pintado na borda
+// Quadra quadrada vista em 3/4. Cada um anda num carrinho flutuante; as bolas saem dos postes dos cantos: cada lado é o gol de alguém, com o placar pintado na borda
 // atrás do gol. Bolas grandes com contorno, rastro e sombra, para dar para seguir no meio da bagunça.
 (function () {
   var INK = '#0f0f14', N = 14, O = 1.6, OT = 2.6, POST = 1.6, R = 0.38, DEPTH = 0.6, HALF = 1.2, SLED_R = 0.35;
@@ -18,7 +18,11 @@
     canhao: { bg: '#20222e', dot: 'rgba(255,206,31,0.08)', floor: '#9aa3b5', floor2: '#8f98ab', line: '#e6e9f0', rim: '#3a3f52', rimSide: '#25283a', post: '#f0443a', postSide: '#b02a22', ball: '#e8ebf2', band: '#0f0f14' },
     ceu: { bg: '#7fc8f8', dot: 'rgba(255,255,255,0.22)', floor: '#e2c595', floor2: '#d6b682', line: '#fff6e3', rim: '#9b7448', rimSide: '#6e4f2c', post: '#b8c2d2', postSide: '#7d8799', ball: '#ffffff', band: '#3db4f2' }
   };
-  var HOT = '#f0443a';
+  var HOT = '#f0443a', GOLD = '#ffce1f';
+  var ENDS = [[2, 3], [0, 1], [0, 2], [1, 3]];   // cantos das duas pontas de cada gol
+  var ITEM = { shield: '#7ff3ff', wide: '#35d07f', burst: '#ff8a3d' };
+  // cor da dupla (ou da pessoa, sem duplas)
+  function tint(K, slot) { return K.tint ? K.tint(slot) : K.color(slot); }
   var trails = {}, trailSweep = 0, smokeT = 0, patterns = {}, shades = {}, items = [];
   for (var ii = 0; ii < 40; ii++) items.push({ y: 0, k: 0, o: null });
 
@@ -111,11 +115,26 @@
       var hot = pl.f > 0 && Math.floor(pl.f * 12) % 2 === 0;
       rectFloor(K, Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), hot ? '#f0443a' : INK, false);
       // linha do gol
-      c.strokeStyle = K.color(pl.slot); c.lineWidth = Math.max(3, s * 0.16);
+      c.strokeStyle = tint(K, pl.slot); c.lineWidth = Math.max(3, s * 0.16);
       c.beginPath(); c.moveTo(X(K, wx(sd, POST, 0.08)), Y(K, wy(sd, POST, 0.08), 0)); c.lineTo(X(K, wx(sd, N - POST, 0.08)), Y(K, wy(sd, N - POST, 0.08), 0)); c.stroke();
+      if (S.pick) drawSpot(K, S, pl, sd, side);
       if (pl.sh > 0) drawShield(K, S, pl, sd);
     }
     c.strokeStyle = INK; c.lineWidth = Math.max(2, s * 0.07);
+  }
+  // a ponta do gol onde o item do canto é pego pisca, com uma seta para o poste
+  function drawSpot(K, S, pl, sd, side) {
+    var e = ENDS[side].indexOf(S.pick.c); if (e < 0) return;
+    var c = K.ctx, dir = e ? 1 : -1, end = e ? N - POST : POST, push = 0.12 * Math.sin(K.time * 9), i;
+    c.save(); c.globalAlpha = 0.65 + 0.35 * Math.sin(K.time * 9);
+    c.fillStyle = ITEM[S.pick.k] || ITEM.shield; c.strokeStyle = INK; c.lineWidth = Math.max(2, K.s * 0.06);
+    for (i = 0; i < 2; i++) {
+      var tip = end - dir * (0.15 + i * 0.75) + dir * push, back = tip - dir * 0.55, d = DEPTH + 0.95;
+      c.beginPath(); c.moveTo(X(K, wx(sd, tip, d)), Y(K, wy(sd, tip, d), 0));
+      c.lineTo(X(K, wx(sd, back, d - 0.42)), Y(K, wy(sd, back, d - 0.42), 0)); c.lineTo(X(K, wx(sd, back, d + 0.42)), Y(K, wy(sd, back, d + 0.42), 0));
+      c.closePath(); c.fill(); c.stroke();
+    }
+    c.restore();
   }
   function drawShield(K, S, pl, sd) {
     var c = K.ctx, s = K.s, col = K.color(pl.slot), blink = pl.sh < 1.5 && Math.floor(K.time * 10) % 2 === 0;
@@ -142,9 +161,11 @@
       c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = INK;
       c.fillStyle = INK; c.fillRect(X(K, cx - hw) + s * 0.1, Y(K, cy - hd, 0) + s * 0.1, (hw * 2) * s, hd * 2 * s * K.tilt);
       rectFloor(K, cx - hw, cy - hd, cx + hw, cy + hd, col, true);
+      var low = !pl.out && pl.pts <= 3 && Math.floor(K.time * 4) % 2 === 0;
+      if (low) rectFloor(K, cx - hw, cy - hd, cx + hw, cy + hd, HOT, true);
       var big = pl.f > 0 ? 1 + pl.f * 0.6 : 1;
       if (pl.out) K.text('FORA', X(K, cx), Y(K, cy, 0), s * (horiz ? 0.55 : 0.32), '#fff', 'center', INK);
-      else K.text(String(pl.pts), X(K, cx), Y(K, cy, 0), s * (horiz ? 0.8 : 0.62) * big, pl.f > 0 ? '#f0443a' : '#fff', 'center', INK);
+      else K.text(String(pl.pts), X(K, cx), Y(K, cy, 0), s * (horiz ? 0.8 : 0.62) * big, pl.f > 0 && !low ? '#f0443a' : '#fff', 'center', INK);
     }
   }
   function drawWall(K, S, side, t) {
@@ -165,6 +186,7 @@
     c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = INK;
     slab(K, q[0] + jit, q[1], q[2] + jit, q[3], 0, 0.9, t.post, t.postSide);
     var cx = (q[0] + q[2]) / 2 + jit, cy = (q[1] + q[3]) / 2, top = 0.9;
+    drawTube(K, S, t, i);
     if (S.lv === 'ceu') {
       // motor: hélice girando no alto do poste; o que falhou para e solta fumaça
       var spin = dead ? K.time * 1.5 : K.time * 22;
@@ -180,41 +202,67 @@
       if (warn) K.text('MOTOR!', X(K, cx), Y(K, cy, top + 1.1), s * 0.5, '#ffce1f', 'center', INK);
     }
     if (S.pick && S.pick.c === i) {
-      // escudo flutuando em cima do poste
+      // item flutuando em cima do poste
       var bob = Math.sin(K.time * 4) * 0.12, show = S.pick.t > 3 || Math.floor(K.time * 8) % 2 === 0;
       if (show) {
-        var px = X(K, cx), py = Y(K, cy, top + 0.75 + bob), r = s * 0.42;
-        c.fillStyle = '#7ff3ff'; c.lineWidth = Math.max(2, s * 0.08);
-        c.beginPath();
-        for (var h = 0; h < 6; h++) { var ha = Math.PI / 6 + h * Math.PI / 3; if (h) c.lineTo(px + Math.cos(ha) * r, py + Math.sin(ha) * r); else c.moveTo(px + Math.cos(ha) * r, py + Math.sin(ha) * r); }
-        c.closePath(); c.fill(); c.stroke();
-        K.text('+', px, py + 1, r * 1.3, INK, 'center');
-        c.globalAlpha = 0.5 + 0.3 * Math.sin(K.time * 8); c.strokeStyle = '#7ff3ff'; c.lineWidth = Math.max(2, s * 0.08);
+        drawItem(K, S.pick.k, X(K, cx), Y(K, cy, top + 0.8 + bob), s * 0.62);
+        c.globalAlpha = 0.5 + 0.3 * Math.sin(K.time * 8); c.strokeStyle = ITEM[S.pick.k] || ITEM.shield; c.lineWidth = Math.max(2, s * 0.08);
         K.ell(X(K, cx), Y(K, cy, top), 0.95 * s, 0.95 * s * K.tilt); c.stroke(); c.globalAlpha = 1; c.strokeStyle = INK;
       }
     }
   }
 
-  // ---------- meio: lançador ou Canhão ----------
-  function drawDispenser(K, S, t) {
-    var c = K.ctx, s = K.s, d = S.disp; if (!d) return;
-    var px = X(K, N / 2), py = Y(K, N / 2, 0);
-    c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = INK;
-    c.fillStyle = INK; K.ell(px, py, 1.15 * s, 1.15 * s * K.tilt); c.fill();
-    c.fillStyle = d.w > 0 && Math.floor(K.time * 12) % 2 ? '#ffce1f' : '#3a3f52';
-    K.ell(px, py, 0.8 * s, 0.8 * s * K.tilt); c.fill(); c.stroke();
-    if (d.w > 0) {
-      // seta mostra para onde a próxima bola vai
-      var ux = Math.cos(d.a), uy = Math.sin(d.a), L = 1.3 + d.w * 1.8, vx = -uy, vy = ux;
-      c.fillStyle = '#ffce1f';
-      c.beginPath();
-      c.moveTo(X(K, N / 2 + ux * L), Y(K, N / 2 + uy * L, 0));
-      c.lineTo(X(K, N / 2 + ux * (L - 0.7) + vx * 0.5), Y(K, N / 2 + uy * (L - 0.7) + vy * 0.5, 0));
-      c.lineTo(X(K, N / 2 + ux * (L - 0.7) - vx * 0.5), Y(K, N / 2 + uy * (L - 0.7) - vy * 0.5, 0));
+  // ficha redonda do item: escudo, carrinhão (seta dupla) ou rajada (três bolas)
+  function drawItem(K, k, x, y, r) {
+    var c = K.ctx, i;
+    c.lineWidth = Math.max(2, r * 0.14); c.strokeStyle = INK; c.fillStyle = ITEM[k] || ITEM.shield;
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.lineWidth = Math.max(2, r * 0.1);
+    c.beginPath();
+    if (k === 'wide') {
+      c.moveTo(x - r * 0.72, y); c.lineTo(x - r * 0.3, y - r * 0.4); c.lineTo(x - r * 0.3, y - r * 0.15); c.lineTo(x + r * 0.3, y - r * 0.15); c.lineTo(x + r * 0.3, y - r * 0.4);
+      c.lineTo(x + r * 0.72, y); c.lineTo(x + r * 0.3, y + r * 0.4); c.lineTo(x + r * 0.3, y + r * 0.15); c.lineTo(x - r * 0.3, y + r * 0.15); c.lineTo(x - r * 0.3, y + r * 0.4);
       c.closePath(); c.fill(); c.stroke();
-      // a bola subindo do lançador
-      drawBallBody(K, S, t, N / 2, N / 2, R * 0.5 + d.w * R * 0.5, 0, 0, 0, false, -1);
+    } else if (k === 'burst') {
+      for (i = 0; i < 3; i++) { c.beginPath(); c.arc(x + (i - 1) * r * 0.46, y + (i === 1 ? -r * 0.28 : r * 0.22), r * 0.25, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    } else {
+      c.moveTo(x, y - r * 0.6); c.lineTo(x + r * 0.48, y - r * 0.38); c.lineTo(x + r * 0.42, y + r * 0.15); c.lineTo(x, y + r * 0.62); c.lineTo(x - r * 0.42, y + r * 0.15); c.lineTo(x - r * 0.48, y - r * 0.38);
+      c.closePath(); c.fill(); c.stroke();
     }
+    c.strokeStyle = INK;
+  }
+
+  // ---------- lançadores nos cantos (o Canhão fica no meio) ----------
+  function mouth(i) { var k = CORNERS[i], m = POST + R + 0.1; return { x: k[0] ? N - m : m, y: k[1] ? N - m : m }; }
+  // no chão: seta da boca do canto até para onde a próxima bola vai
+  function drawLaunch(K, S, t) {
+    var c = K.ctx, s = K.s, d = S.disp; if (!d || !CORNERS[d.c] || !(d.w > 0)) return;   // sem canto (servidor antigo): não desenha
+    var o = mouth(d.c), ux = Math.cos(d.a), uy = Math.sin(d.a), vx = -uy, vy = ux, L = 1.2 + d.w * 2.2;
+    c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = INK;
+    c.fillStyle = Math.floor(K.time * 12) % 2 ? '#ffce1f' : '#f0443a';
+    c.beginPath();
+    c.moveTo(X(K, o.x + ux * (L + 0.8)), Y(K, o.y + uy * (L + 0.8), 0));
+    c.lineTo(X(K, o.x + ux * L + vx * 0.55), Y(K, o.y + uy * L + vy * 0.55, 0));
+    c.lineTo(X(K, o.x + ux * L + vx * 0.22), Y(K, o.y + uy * L + vy * 0.22, 0));
+    c.lineTo(X(K, o.x + ux * 0.7 + vx * 0.22), Y(K, o.y + uy * 0.7 + vy * 0.22, 0));
+    c.lineTo(X(K, o.x + ux * 0.7 - vx * 0.22), Y(K, o.y + uy * 0.7 - vy * 0.22, 0));
+    c.lineTo(X(K, o.x + ux * L - vx * 0.22), Y(K, o.y + uy * L - vy * 0.22, 0));
+    c.lineTo(X(K, o.x + ux * L - vx * 0.55), Y(K, o.y + uy * L - vy * 0.55, 0));
+    c.closePath(); c.fill(); c.stroke();
+  }
+  // no poste: cano virado para a quadra; acende quando vai atirar e a bola aparece na boca
+  function drawTube(K, S, t, i) {
+    var c = K.ctx, s = K.s, d = S.disp; if (!d) return;
+    var q = POSTS[i], cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2, o = mouth(i);
+    var on = d.c === i && d.w > 0 && typeof d.a === 'number', a = on ? d.a : Math.atan2(N / 2 - cy, N / 2 - cx);
+    var ex = cx + Math.cos(a) * 1.25, ey = cy + Math.sin(a) * 1.25, z = 0.55;
+    var lit = on && Math.floor(K.time * 14) % 2 === 0;
+    c.lineCap = 'round';
+    c.strokeStyle = INK; c.lineWidth = s * 0.62; c.beginPath(); c.moveTo(X(K, cx), Y(K, cy, z)); c.lineTo(X(K, ex), Y(K, ey, z)); c.stroke();
+    c.strokeStyle = lit ? '#ffce1f' : '#565d78'; c.lineWidth = s * 0.44; c.beginPath(); c.moveTo(X(K, cx), Y(K, cy, z)); c.lineTo(X(K, ex), Y(K, ey, z)); c.stroke();
+    c.lineCap = 'butt'; c.strokeStyle = INK; c.lineWidth = Math.max(2, s * 0.07);
+    c.fillStyle = INK; K.ell(X(K, ex), Y(K, ey, z), s * 0.24, s * 0.24); c.fill();
+    if (on) drawBallBody(K, S, t, o.x, o.y, R * (0.4 + 0.6 * d.w), 0, 0, 0, false, -1);
   }
   function drawTurret(K, S, t) {
     var c = K.ctx, s = K.s, tu = S.tur; if (!tu) return;
@@ -239,35 +287,57 @@
     c.fillStyle = '#3a3f52'; K.ell(px, Y(K, N / 2, 1.05), r * 0.45, r * 0.45 * K.tilt); c.fill(); c.stroke();
   }
 
-  // ---------- trenó ----------
+  // ---------- carrinho ----------
+  // retângulo de pontas redondas deitado no chão, na altura z (arcTo: a TV não tem roundRect)
+  function pod(K, x0, y0, x1, y1, z) {
+    var c = K.ctx, lx = X(K, x0), rx = X(K, x1), ty = Y(K, y0, z), by = Y(K, y1, z), r = Math.min(rx - lx, by - ty) / 2;
+    c.beginPath();
+    c.moveTo(lx + r, ty); c.lineTo(rx - r, ty); c.arcTo(rx, ty, rx, ty + r, r); c.lineTo(rx, by - r); c.arcTo(rx, by, rx - r, by, r);
+    c.lineTo(lx + r, by); c.arcTo(lx, by, lx, by - r, r); c.lineTo(lx, ty + r); c.arcTo(lx, ty, lx + r, ty, r); c.closePath();
+  }
+  // Carrinho flutuante do Crash Bash: casco redondo na cor da pessoa, saia escura, luz de flutuar
+  // embaixo, para-choque na frente e um motor em cada ponta. A onda sai como um anel em volta.
   function drawSled(K, S, pl) {
-    var c = K.ctx, s = K.s, sd = SIDES[pl.side], col = K.color(pl.slot), dark = shade(col);
-    var bob = Math.sin(K.time * 5 + pl.slot) * 0.04, z0 = 0.18 + bob, z1 = 0.42 + bob;
-    var x0 = wx(sd, pl.p - HALF, DEPTH - SLED_R), y0 = wy(sd, pl.p - HALF, DEPTH - SLED_R), x1 = wx(sd, pl.p + HALF, DEPTH + SLED_R), y1 = wy(sd, pl.p + HALF, DEPTH + SLED_R);
+    var half = pl.hw || HALF, c = K.ctx, s = K.s, sd = SIDES[pl.side], col = K.color(pl.slot), dark = shade(col);
+    var bob = Math.sin(K.time * 5 + pl.slot) * 0.04, z0 = 0.12 + bob, z1 = 0.46 + bob;
+    var x0 = wx(sd, pl.p - half, DEPTH - SLED_R), y0 = wy(sd, pl.p - half, DEPTH - SLED_R), x1 = wx(sd, pl.p + half, DEPTH + SLED_R), y1 = wy(sd, pl.p + half, DEPTH + SLED_R);
     var lx = Math.min(x0, x1), rx = Math.max(x0, x1), ty = Math.min(y0, y1), by = Math.max(y0, y1);
-    var cx = (lx + rx) / 2, cy = (ty + by) / 2;
-    // sombra e brilho do motor embaixo
-    c.fillStyle = 'rgba(15,15,20,0.3)'; c.fillRect(X(K, lx + 0.12), Y(K, ty + 0.12, 0), (rx - lx) * s, (by - ty) * s * K.tilt);
+    var cx = (lx + rx) / 2, cy = (ty + by) / 2, hw = (rx - lx) / 2, hd = (by - ty) / 2, i;
+    // sombra e luz de flutuar
+    c.fillStyle = 'rgba(15,15,20,0.3)'; K.ell(X(K, cx + 0.12), Y(K, cy + 0.12, 0), (hw + 0.15) * s, (hd + 0.15) * s * K.tilt); c.fill();
+    c.save(); c.globalAlpha = 0.35 + 0.15 * Math.sin(K.time * 14 + pl.slot); c.fillStyle = '#7ff3ff';
+    K.ell(X(K, cx), Y(K, cy, 0.04), (hw + 0.05) * s, (hd + 0.05) * s * K.tilt); c.fill(); c.restore();
     c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = INK;
-    slab(K, lx, ty, rx, by, z0, z1, col, dark);
-    // para-choque branco na frente (lado da quadra)
-    var fa = wx(sd, pl.p - HALF + 0.1, DEPTH + SLED_R - 0.14), fb = wy(sd, pl.p - HALF + 0.1, DEPTH + SLED_R - 0.14);
-    var fc = wx(sd, pl.p + HALF - 0.1, DEPTH + SLED_R - 0.02), fd = wy(sd, pl.p + HALF - 0.1, DEPTH + SLED_R - 0.02);
-    c.fillStyle = pl.k ? '#ffce1f' : '#fff';
-    var bx = X(K, Math.min(fa, fc)), byy = Y(K, Math.min(fb, fd), z1);
-    c.fillRect(bx, byy, Math.abs(fc - fa) * s, Math.max(2, Math.abs(fd - fb) * s * K.tilt)); c.strokeRect(bx, byy, Math.abs(fc - fa) * s, Math.max(2, Math.abs(fd - fb) * s * K.tilt));
-    // cargas de chute: duas bolinhas na traseira
-    for (var i = 0; i < 2; i++) {
-      var on = pl.ch >= i + 1, ka = pl.p + (i ? 0.75 : -0.75), kx = wx(sd, ka, DEPTH - SLED_R + 0.12), ky = wy(sd, ka, DEPTH - SLED_R + 0.12);
-      c.fillStyle = on ? '#ffce1f' : 'rgba(15,15,20,0.35)';
-      c.beginPath(); c.arc(X(K, kx), Y(K, ky, z1), s * 0.11, 0, Math.PI * 2); c.fill(); if (on) c.stroke();
+    // saia escura (embaixo) e casco
+    c.fillStyle = '#2a2d3b'; pod(K, lx - 0.08, ty - 0.08, rx + 0.08, by + 0.08, z0); c.fill(); c.stroke();
+    c.fillStyle = dark;
+    for (i = 1; i < 4; i++) { pod(K, lx, ty, rx, by, z0 + (z1 - z0) * i / 4); c.fill(); }
+    c.fillStyle = pl.wt > 0 && pl.wt < 2 && Math.floor(K.time * 8) % 2 ? '#fff' : col; pod(K, lx, ty, rx, by, z1); c.fill(); c.stroke();
+    // para-choque na frente (lado da quadra): fica amarelo na onda
+    var f0 = wx(sd, pl.p - half + 0.35, DEPTH + SLED_R - 0.05), g0 = wy(sd, pl.p - half + 0.35, DEPTH + SLED_R - 0.05);
+    var f1 = wx(sd, pl.p + half - 0.35, DEPTH + SLED_R - 0.05), g1 = wy(sd, pl.p + half - 0.35, DEPTH + SLED_R - 0.05);
+    c.lineCap = 'round';
+    c.strokeStyle = INK; c.lineWidth = s * 0.26; c.beginPath(); c.moveTo(X(K, f0), Y(K, g0, z1)); c.lineTo(X(K, f1), Y(K, g1, z1)); c.stroke();
+    c.strokeStyle = pl.k > 0 ? '#ffce1f' : '#fff'; c.lineWidth = s * 0.14; c.beginPath(); c.moveTo(X(K, f0), Y(K, g0, z1)); c.lineTo(X(K, f1), Y(K, g1, z1)); c.stroke();
+    c.lineCap = 'butt'; c.strokeStyle = INK; c.lineWidth = Math.max(2, s * 0.07);
+    // motores nas pontas; a luz acesa = onda pronta (apagada enquanto espera)
+    for (i = 0; i < 2; i++) {
+      var ka = pl.p + (i ? half - 0.3 : -half + 0.3), kx = X(K, wx(sd, ka, DEPTH)), ky = Y(K, wy(sd, ka, DEPTH), z1);
+      c.fillStyle = '#3a3f52'; K.ell(kx, ky, s * 0.26, s * 0.26 * K.tilt); c.fill(); c.stroke();
+      c.fillStyle = pl.ch >= 1 ? '#ffce1f' : 'rgba(15,15,20,0.5)';
+      c.beginPath(); c.arc(kx, ky, s * 0.11, 0, Math.PI * 2); c.fill();
     }
+    // assento escuro onde o boneco vai
+    c.fillStyle = '#1c2647'; K.ell(X(K, cx), Y(K, cy, z1), s * 0.5, s * 0.5 * K.tilt); c.fill(); c.stroke();
     if (pl.mg) drawMagnet(K, pl, sd, z1);
-    if (pl.k) {
-      // chute: arco de impacto na frente
-      c.save(); c.globalAlpha = 0.85; c.strokeStyle = '#ffce1f'; c.lineWidth = Math.max(3, s * 0.16);
-      var ax = X(K, wx(sd, pl.p, DEPTH + SLED_R + 0.3)), ay = Y(K, wy(sd, pl.p, DEPTH + SLED_R + 0.3), z1);
-      K.ell(ax, ay, HALF * s * 1.1, HALF * s * 0.5); c.stroke(); c.restore(); c.strokeStyle = INK;
+    if (pl.k > 0) {
+      // onda: anel que cresce em volta do carrinho
+      var k = 1 - pl.k, rr = (hw + 0.2 + k * 2.0) * s;
+      c.save(); c.globalAlpha = 0.25 + 0.7 * pl.k; c.strokeStyle = '#7ff3ff'; c.lineWidth = Math.max(3, s * 0.22 * pl.k + 2);
+      K.ell(X(K, cx), Y(K, cy, 0.3), rr, rr * K.tilt); c.stroke();
+      c.strokeStyle = '#fff'; c.lineWidth = Math.max(2, s * 0.06);
+      K.ell(X(K, cx), Y(K, cy, 0.3), rr * 0.8, rr * 0.8 * K.tilt); c.stroke(); c.restore();
+      c.strokeStyle = INK;
     }
     K.char(pl.slot, cx + O, cy + OT, z1 - 0.02, { r: 0.46, ring: false, flash: pl.f > 0.3 });
   }
@@ -283,7 +353,7 @@
       K.ell(hx, hy, w, w * K.tilt * 0.6); c.stroke();
     }
     c.restore();
-    // medidor de calor em cima do trenó
+    // medidor de calor em cima do carrinho
     var mx = X(K, wx(sd, pl.p, DEPTH)) - s * 0.6, my = Y(K, wy(sd, pl.p, DEPTH), z + 1.55);
     c.fillStyle = '#fff'; c.fillRect(mx, my, s * 1.2, s * 0.18);
     c.fillStyle = heat > 0.7 ? '#f0443a' : '#ffce1f'; c.fillRect(mx, my, s * 1.2 * heat, s * 0.18);
@@ -297,14 +367,16 @@
     tr.i = (tr.i + 1) % 7; tr.xs[tr.i] = x; tr.ys[tr.i] = y; tr.seen = trailSweep;
     return tr;
   }
-  function drawBallBody(K, S, t, x, y, r, z, sp, hot, outline, id) {
+  function drawBallBody(K, S, t, x, y, r, z, sp, hot, outline, id, gold) {
     var c = K.ctx, s = K.s, px = X(K, x), py = Y(K, y, z + r), rr = r * s;
-    var fast = hot || sp >= 12;
+    var fast = !gold && (hot || sp >= 12);
+    if (gold) { c.fillStyle = Math.floor(K.time * 10) % 2 ? '#fff' : HOT; c.beginPath(); c.arc(px, py, rr + s * 0.14, 0, Math.PI * 2); c.fill(); }
     if (fast) { c.fillStyle = '#ffce1f'; c.beginPath(); c.arc(px, py, rr + s * 0.13, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = fast ? HOT : (t.ball === 'beach' ? '#fff' : t.ball);
+    c.fillStyle = gold ? GOLD : fast ? HOT : (t.ball === 'beach' ? '#fff' : t.ball);
     c.beginPath(); c.arc(px, py, rr, 0, Math.PI * 2); c.fill();
     var spin = (x + y) * 1.4 + id;
-    if (t.ball === 'beach' && !fast) {
+    if (gold) K.text('3', px, py + 1, rr * 1.35, INK, 'center');
+    else if (t.ball === 'beach' && !fast) {
       // bola de praia: gomos vermelho, azul e amarelo
       var cols = ['#f0443a', '#3db4f2', '#ffce1f'];
       for (var g = 0; g < 3; g++) { c.fillStyle = cols[g]; c.beginPath(); c.moveTo(px, py); c.arc(px, py, rr, spin + g * 2.094, spin + g * 2.094 + 1.05); c.closePath(); c.fill(); }
@@ -317,21 +389,23 @@
     c.beginPath(); c.arc(px, py, rr, 0, Math.PI * 2); c.stroke();
   }
   function drawBall(K, S, t, b) {
-    var c = K.ctx, s = K.s, fast = b.hot || b.s >= 12;
+    var c = K.ctx, s = K.s;
     // sombra
     c.fillStyle = 'rgba(15,15,20,0.32)'; K.ell(X(K, b.x + 0.1), Y(K, b.y + 0.12, 0), R * s, R * s * K.tilt); c.fill();
     // rastro: mais comprido quando a bola está rápida
     var tr = trail(b.id, b.x, b.y);
     if (b.h < 0 && b.s > 5) {
-      c.fillStyle = fast ? HOT : (t.ball === 'beach' ? '#fff' : t.ball);
+      // o rastro tem a cor de quem tocou por último: dá para ver de quem é o gol
+      c.fillStyle = b.g ? GOLD : b.l >= 0 ? tint(K, b.l) : '#fff';
       for (var k = 1; k < 7; k++) {
         var j = (tr.i - k + 7) % 7, f = 1 - k / 7;
-        c.globalAlpha = 0.4 * f;
+        c.globalAlpha = 0.6 * f;
         c.beginPath(); c.arc(X(K, tr.xs[j]), Y(K, tr.ys[j], R), R * s * (0.45 + 0.5 * f), 0, Math.PI * 2); c.fill();
       }
       c.globalAlpha = 1;
     }
-    drawBallBody(K, S, t, b.x, b.y, R, 0, b.s, b.hot, true, b.id);
+    if (b.g && Math.random() < K.dt * 14) K.spawn({ kind: 'dot', x: b.x + O, y: b.y + OT, z: 0.4, vx: Math.random() - 0.5, vy: Math.random() - 0.5, vz: 1.5, life: 0.5, size: 0.16, color: GOLD, g: 2 });
+    drawBallBody(K, S, t, b.x, b.y, R, 0, b.s, b.hot, true, b.id, b.g);
   }
 
   function draw(K, S, G) {
@@ -342,7 +416,7 @@
     drawBoard(K, S, t);
     drawGoals(K, S, t);
     drawPlates(K, S);
-    if (S.disp) drawDispenser(K, S, t);
+    if (S.disp) drawLaunch(K, S, t);
     // tudo o que tem altura vai numa lista e é desenhado de trás para a frente
     var add = function (y, k, o) { var it = items[n] || (items[n] = { y: 0, k: 0, o: null }); it.y = y; it.k = k; it.o = o; n++; };
     for (i = 0; i < 4; i++) add(POSTS[i][3], 1, i);
@@ -387,19 +461,35 @@
     K.spawn({ kind: 'dot', x: cx + O + (Math.random() - 0.5) * 0.6, y: cy + OT, z: 1.2, vx: (Math.random() - 0.5) * 0.6, vy: 0, vz: 1.6, life: 1.1, size: 0.35, color: Math.random() < 0.5 ? '#55555e' : '#3a3a42', g: 0 });
   }
 
+  function name(K, slot) { var q = K.seat(slot); return String(q && q.name || '').toUpperCase(); }
   function fx(K, f, S) {
     var x = (f.x || 0) + O, y = (f.y || 0) + OT;
     if (f.k === 'goal') {
-      K.sfx('goal'); K.shake(12);
+      var n = f.n || 1, who = f.by >= 0 ? player(S, f.by) : null;
+      K.sfx('goal'); K.shake(n > 1 ? 20 : 11);
+      if (n > 1) { K.sfx('boom'); K.burst(x, y, 0.3, GOLD, 22, 7, 0.8, 0.26, 6); }
+      if (who && !who.out) { K.sfx('score'); K.float(wx(SIDES[who.side], who.p, DEPTH) + O, wy(SIDES[who.side], who.p, DEPTH) + OT, 1.9, 'GOL!', tint(K, f.by)); }
       K.burst(x, y, 0.3, '#f0443a', 14, 5, 0.6, 0.22, 5);
       K.burst(x, y, 0.3, K.color(f.slot), 8, 4, 0.5, 0.18, 4);
-      K.float(x, y, 1.2, '-1', '#f0443a');
+      K.float(x, y, 1.2, '-' + n, n > 1 ? GOLD : '#f0443a');
     } else if (f.k === 'out') {
       K.sfx('out'); K.sfx('boom'); K.shake(22);
       var sd = SIDES[f.side];
       for (var a = POST + 0.5; a < N - POST; a += 1.5) K.burst(wx(sd, a, 0) + O, wy(sd, a, 0) + OT, 0.3, K.color(f.slot), 5, 5, 0.8, 0.25, 6);
+      if (K.shout) K.shout(name(K, f.slot) + ' FORA!', K.color(f.slot), f.by >= 0 ? 'gol de ' + name(K, f.by) : '');
+    } else if (f.k === 'duel') {
+      if (K.shout) K.shout('DUELO FINAL!', '#ffce1f', name(K, f.a) + ' × ' + name(K, f.b));
+      K.sfx('power');
+    } else if (f.k === 'last') {
+      var ls = SIDES[f.side];
+      K.sfx('count'); K.float(wx(ls, N / 2, 1.6) + O, wy(ls, N / 2, 1.6) + OT, 1, 'ÚLTIMO PONTO!', '#ffce1f');
+    } else if (f.k === 'gold') {
+      K.sfx('win'); K.ring(x, y, GOLD, 2.4, 0.6); K.burst(x, y, 0.5, GOLD, 16, 5, 0.6, 0.2, 4);
+      if (K.shout) K.shout('BOLA DE OURO!', GOLD, 'o gol vale 3');
     } else if (f.k === 'hit') {
       K.sfx('hit'); K.burst(x, y, 0.4, '#fff', 6, 3, 0.3, 0.14, 2);
+    } else if (f.k === 'wave') {
+      K.sfx('zap'); K.shake(3); K.ring(x, y, '#7ff3ff', 3.2, 0.3);
     } else if (f.k === 'kick') {
       K.sfx('zap'); K.sfx('hit'); K.shake(5); K.ring(x, y, '#ffce1f', 1.6, 0.35); K.burst(x, y, 0.4, '#ffce1f', 10, 6, 0.35, 0.18, 2);
     } else if (f.k === 'bump') {
@@ -410,6 +500,11 @@
       K.sfx('throw'); K.sfx('bump'); K.shake(4); K.burst(x, y, 1, '#8b94a7', 10, 3, 0.5, 0.25, 2);
     } else if (f.k === 'shield') {
       K.sfx('power'); K.ring(x, y, '#7ff3ff', 2.2, 0.6); K.float(x, y, 1.6, 'ESCUDO!', '#7ff3ff');
+    } else if (f.k === 'wide') {
+      K.sfx('power'); K.ring(x, y, ITEM.wide, 2.2, 0.6); K.float(x, y, 1.6, 'CARRINHÃO!', ITEM.wide);
+    } else if (f.k === 'burst') {
+      K.sfx('throw'); K.sfx('boom'); K.shake(8); K.ring(x, y, ITEM.burst, 2.6, 0.5); K.float(x, y, 1.6, 'RAJADA!', ITEM.burst);
+      var bp = player(S, f.slot); if (bp) K.burst(wx(SIDES[bp.side], bp.p, 1) + O, wy(SIDES[bp.side], bp.p, 1) + OT, 0.5, ITEM.burst, 16, 6, 0.5, 0.22, 3);
     } else if (f.k === 'grab') {
       K.sfx('pick');
     } else if (f.k === 'blast') {
@@ -433,7 +528,7 @@
     hud: function (slot, S) {
       var pl = S && S.pl ? player(S, slot) : null;
       if (!pl) return {};
-      return { text: pl.out ? 'FORA' : pl.pts + ' PTS', bar: pl.out ? 0 : pl.pts / (pl.max || 1), out: pl.out };
+      return { text: pl.out ? 'FORA' : pl.pts + (pl.pts === 1 ? ' PT' : ' PTS'), bar: pl.out ? 0 : pl.pts / (pl.max || 1), out: pl.out };
     }
   };
   function go() { window.BashTV.register('ballistix', JOGO); }

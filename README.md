@@ -65,7 +65,7 @@ O que o núcleo já resolve para todos os jogos:
 
 | Pasta | Jogo |
 |---|---|
-| `games/kart` | KART — corrida 2.5D de 3 voltas e batalha de 2 minutos, 2–4 pilotos, controles no celular e tela dividida na TV (Canvas 2D, roda em TV antiga) |
+| `games/kart` | KART — corrida 2.5D de 3 voltas e batalha de 2 minutos, 1–4 pilotos (a CPU completa as vagas), controles no celular e tela dividida na TV (Canvas 2D, roda em TV antiga) |
 | `games/imagemeacao` | Imagem e Ação — equipes, dado e cronômetro; quem faz a carta escolhe desenhar (quadro no celular, ao vivo na TV) ou mímica |
 | `games/perfil` | Perfil — 20 dicas, mediador, carta bônus e ficha azul. 5 categorias (Pessoa, Lugar, Coisa, Ano, Série ou Filme) e 400+ cartas em lotes `cardsN.js` (qualquer arquivo novo nessa pasta entra sozinho) |
 | `games/telefone` | Telefone Sem Fio — escreva, desenhe, descreva; álbum no fim (quadro de desenho no celular) |
@@ -85,7 +85,23 @@ O que o núcleo já resolve para todos os jogos:
 | `games/cratecrush` | Crate Crush — briga em arena estilo Crash Bash, 1–4 + CPU: pegue e jogue caixas, TNT com 3-2-1, Nitro, chute e pulo. Jungle, Space (buracos no chão), Snow (gelo e pinguim) e Drain Bash (armas) |
 | `games/polarpush` | Polar Push — empurra-empurra de urso no gelo, 1–4 + CPU: investida com medidor, contra-ataque, pendurado na borda. Polar, Tilt (gangorra e morsa), Melt (ilha derretendo) e Manic Panic (bombas) |
 | `games/pogo` | Pogo Pandemonium — conquista de casas num tabuleiro 8×8, 1–4 + CPU: pinte e pegue a caixa "!" para guardar os pontos. Pogo Painter, Pogo-a-Gogo (laços), El Pogo Loco (dinamite) e Pogo Padlock (cadeado) |
-| `games/ballistix` | Ballistix — pong de 4 gols, 1–4 + CPU: cada um defende um lado, chute e turbo, bolas cada vez mais rápidas e numerosas. Crashball, Beach Ball (ímã), N. Ballism (canhão e escudo) e Sky Balls (plataforma inclina) |
+| `games/ballistix` | Ballistix — pong de 4 gols, 1–4 + CPU: cada um defende um lado num carrinho flutuante, onda que empurra as bolas em volta, bolas saem dos cantos na diagonal e ficam mais rápidas e numerosas. Crashball, Beach Ball (ímã), N. Ballism (canhão e escudo) e Sky Balls (plataforma inclina) |
+| `games/tenis` | Tênis 📱 — o celular é a raquete; quadra rápida, saibro, grama e paredão; sozinho, um contra um ou em duplas |
+| `games/golfe` | Golfe 📱 — o celular é o taco: mire, leve para trás e bata na força certa. Campo, praia, minigolfe e mais perto do buraco |
+| `games/dardos` | Dardos 📱 — mire, segure e jogue para a frente. Zerar os pontos, relógio, balões e críquete |
+| `games/boliche` | Boliche 📱 — balance o braço e solte a bola; pinos com física de verdade. Clássico, Neon, Obstáculos e Spare maluco |
+| `games/arco` | Arco e flecha 📱 — aponte, segure para puxar a corda e solte; todos atiram ao mesmo tempo. Alvo, Feira, Castelo e Vento forte |
+| `games/boxe` | Boxe 📱 — soque, segure para defender, incline para desviar e sacuda para levantar. Ringue, Luvas gigantes, Campeonato e Treino |
+| `games/ninja` | Ninja das frutas 📱 — o celular é a espada; corte as frutas e fuja das bombas. Clássico, Siga a seta, Duelo de espadas e Frenesi |
+| `games/beisebol` | Beisebol 📱 — o celular é o taco. Home run, Duelo (arremesso contra taco), Vidraça e Taco na rua |
+| `games/basquete` | Basquete 📱 — jogue o celular para cima para arremessar. Fliperama, Três pontos, Repete se puder e Cesta maluca |
+| `games/pingue` | Pingue-pongue 📱 — golpe curto, com efeito. Clássico, Roda, Alvos e Mesa maluca |
+| `games/pescaria` | Pescaria 📱 — arremesse, espere a tremida forte, fisgue e brigue com o peixe. Lagoa, Encomenda, Mar aberto e Noite no gelo |
+| `games/esqui` | Esqui 📱 — incline o celular para descer a montanha, com a tela dividida. Slalom, Corrida livre, Avalanche e Manobras |
+| `games/labirinto` | Labirinto 📱 — o celular deitado é o tabuleiro; role a bola. Corrida, Coleta, Equilíbrio (em equipe) e Pista maluca |
+| `games/tiro` | Tiro ao alvo 📱 — aponte o celular e toque para soltar a rolha. Parque, Pratos, Faroeste e Reflexo |
+
+📱 = jogo de movimento: o celular é o controle, pelo giroscópio. 1 a 4 pessoas, com CPU. Veja [Jogos de movimento](#jogos-de-movimento-o-celular-é-o-controle).
 
 No Truco, o Paulista usa mão de onze e sequência 1→3→6→9→12; o Mineiro usa mão de dez e sequência 2→4→6→10→12. O Gaudério vai até 12 pontos (ou 24, escolhido no celular), com truco, retruco, vale quatro, envido e flor. O baralho espanhol contém 1–7, Sota (10), Cavalo (11) e Rei (12), sem 8 e 9.
 
@@ -106,6 +122,7 @@ module.exports = require('../../shared/ext/game')({ id: 'meujogo', name: 'Meu Jo
 ## Adicionar um jogo novo
 
 Crie `games/<id>/` com três arquivos. O servidor acha sozinho na próxima vez que subir.
+Para um jogo de arena ou de movimento, use os motores prontos (seções próprias mais abaixo): só faltam as regras e o desenho.
 
 ```
 games/meujogo/
@@ -172,6 +189,10 @@ kart e **ESTOU PRONTO**. O primeiro piloto toca **LARGAR**.
   o botão vai enchendo e, ao soltar com carga, sai um turbo. **ITEM** usa o item que só o seu celular mostra;
   **TURBO** tem um tempo de recarga.
 - Vibração (quando o celular tem): pegou item, usou item, bateu, turbo de derrapagem.
+- **Pistas:** Circuito Aurora, Avenida Neon, Serra Gelada e Praia do Turbo. **Arenas de batalha:** Forte Prisma e Caldeira. Dá para sortear.
+- **CPU:** de 0 a 3 rivais, em Fácil, Médio ou Difícil. Dá para jogar sozinho.
+- **Volante de verdade:** ligue a opção no celular e incline para virar (precisa de HTTPS). **CENTRALIZAR** acerta o meio.
+- **Largada turbo:** aperte **A** bem na hora do JÁ. O som do jogo sai na TV.
 - Dois pilotos usam duas câmeras. Três ou quatro usam uma grade na mesma tela.
 - Depois do resultado, use **JOGAR DE NOVO** ou volte para a biblioteca. Nomes e cores ficam na sala.
 - Uma queda breve de conexão freia o kart; voltar ao celular recupera o mesmo lugar.
@@ -190,6 +211,8 @@ npm run test:kart:e2e
 O primeiro comando testa regras e conexões. O segundo também dirige uma corrida completa
 por WebSocket e espera uma batalha de 2 minutos terminar, sem acelerar o relógio.
 Os testes usam salas e arquivos de estado temporários; não alteram `state.json`.
+
+Fotos para conferir a olho: `node test/kart-shot.js --mode race --track neon --players 2 --shots 3,8,end --out <pasta>`.
 
 Arquitetura e limites: [docs/KART-ARCHITECTURE.md](docs/KART-ARCHITECTURE.md).
 
@@ -261,14 +284,16 @@ a ação acontece para todos no mesmo instante. Latência e clique rápido não 
 - **Rodada:** MEMORIZE (todo mundo à vista) → os outros somem, só você se vê → escolha a
   direção → 3, 2, 1 → **JÁ!** (pinguins) ou **FOGO!** (tiroteio) → resultado → próxima rodada.
 - **O MEMORIZE acompanha o ritmo da mesa:** decorar oito posições não é decorar duas, então a
-  fase encurta conforme o povo cai. E, quando o resultado acabou de mostrar o mesmo tabuleiro
-  (pinguins, que não embaralham), ela vira só uma conferida — o tiroteio, que espalha todo mundo
-  de novo a cada rodada, mantém a janela inteira.
+  fase encurta conforme o povo cai. E, como o resultado acabou de mostrar o mesmo tabuleiro
+  (ninguém renasce: cada um começa a rodada onde parou), ela vira só uma conferida.
 - **🐧 Pinguins:** arraste o dedo na arena. A direção é para onde você aponta; a **força** é a
   distância até o dedo (a seta mostra até onde você escorrega). Bateu, empurrou; caiu na água, saiu.
   O gelo derrete um pouco a cada rodada.
-- **🤠 Tiroteio:** arraste para mirar. Todo mundo atira junto; o primeiro corpo no caminho leva a
-  bala. Dois que se acertam caem juntos. Cada rodada todo mundo nasce num lugar novo.
+- **🤠 Tiroteio:** toque em qualquer lugar da arena para andar até ali (a arena inteira, só a cerca
+  segura) e arraste para mirar. Todo mundo atira junto; o primeiro corpo no caminho leva a bala.
+  Dois que se acertam caem juntos. Você fica onde parou: a rodada seguinte começa dali (a cerca
+  fecha um pouco a cada rodada e empurra para dentro quem ficou fora). Só o desempate espalha
+  todo mundo de novo.
 - **Empate:** se todos os que restam saem na mesma rodada, eles jogam um desempate. Três desempates
   seguidos = vitória dividida.
 - **Opção "mostrar todo mundo antes de cada rodada"** (na preparação): desligada, ninguém aparece
@@ -293,8 +318,10 @@ Até 4 pessoas jogam; a CPU completa as vagas (pode desligar). Quem sobra assist
   (1, 2 ou 3), CPU ligada ou não e o nível da CPU (Fácil, Normal, Difícil). Qualquer um toca **Entrar** ou **Só assistir**.
 - **Partida:** a TV mostra a arena em 3/4, placar nos cantos e o 3-2-1. Cada rodada termina com um vencedor
   (ou empate); quem chega primeiro ao número de vitórias leva o troféu. No fim: **Revanche** ou **Trocar arena**.
-- **Controle:** o celular vira um controle deitado (em pé ele gira sozinho): analógico à esquerda, até 3 botões
-  (A verde, B azul, C amarelo) à direita. No computador: WASD/setas, J = A, K = B, L = C. Vibra quando você apanha.
+- **Controle:** o celular vira um controle deitado (em pé ele gira sozinho): analógico à esquerda; à direita, os botões
+  ocupam a metade inteira em blocos grandes (1 botão = a metade toda; com 2 ou 3, o A fica embaixo e maior), para
+  apertar sem olhar. A verde, B azul, C amarelo. No computador: WASD/setas, J = A, K = B, L = C. Vibra quando você apanha.
+- **Duplas e Sorteio:** dá para jogar 2 contra 2, ou no **Sorteio**, que troca de arena a cada rodada. No fim, o pódio dá até 3 prêmios.
 - **Quedas:** quem sai no meio da partida vira CPU. O primeiro jogador pode parar a partida (■ duas vezes).
 
 | Jogo | Controles | Como vence |
@@ -302,11 +329,38 @@ Até 4 pessoas jogam; a CPU completa as vagas (pode desligar). Quem sobra assist
 | Crate Crush | A pega/joga caixa, B pula, C chuta (ou usa a arma) | último de pé; no fim dos 90 s, mais vida |
 | Polar Push | A investida (medidor), B bomba/bola de neve | último no gelo |
 | Pogo Pandemonium | analógico pula de casa em casa, A míssil | mais pontos guardados em 90 s |
-| Ballistix | analógico anda no seu gol, A chute, B turbo, C ímã (Beach Ball) | último com pontos |
+| Ballistix | analógico anda no seu gol, A onda (empurra as bolas perto para todos os lados), B ímã (Beach Ball) | último com pontos |
+
+O que cada arena tem de especial:
+
+- **Crate Crush:** caixa surpresa, capacete e caixa de mola. Nos últimos 35 segundos chove TNT.
+- **Polar Push:** na primeira queda a foca devolve você ao gelo (menos no Polar Panic). Cuidado com o gelo rachado. Em dupla, encostar no parceiro pendurado salva.
+- **Pogo Pandemonium:** balde de tinta e raio. Nos últimos 20 segundos a caixa vale o dobro.
+- **Ballistix:** itens nos cantos, bola de ouro (tira 3 pontos) e duelo final.
 
 Por dentro: `shared/bash/engine.js` é o motor comum (vagas, CPU, rodadas, troféu, entradas `t:'input'`, 60 passos
-por segundo, 30 quadros por segundo para a TV). Cada jogo tem só `games/<id>/sim.js` (regras, física e CPU, puras),
+por segundo, 60 quadros por segundo para a TV). Cada jogo tem só `games/<id>/sim.js` (regras, física e CPU, puras),
 `tv.js` (desenho, ES5 para a TV antiga) e `phone.js` (uma linha). A TV usa `shared/bash/tv.js` (canvas 2D, câmera 3/4,
 interpolação, partículas, sons sintetizados, placar, cartazes) e o celular `shared/bash/phone.js`. O contrato da
 simulação está no topo de `engine.js`. Testes: `node --test test/bash-engine.test.js test/cratecrush.test.js
 test/polarpush.test.js test/pogo.test.js test/ballistix.test.js`.
+Fotos: `node test/bash-shot.js ballistix --level mix --duo 0 --shots intro,8,end`.
+
+## Jogos de movimento (o celular é o controle)
+
+Catorze jogos: Tênis, Golfe, Dardos, Boliche, Arco e flecha, Boxe, Ninja das frutas, Beisebol, Basquete, Pingue-pongue,
+Pescaria, Esqui, Labirinto e Tiro ao alvo. A TV é a tela. O celular, na mão, é a raquete, o taco, a espada ou a vara.
+
+- **Precisa de HTTPS.** O navegador só libera o giroscópio em endereço `https://` (ou `localhost`). Em `http://192.168…`
+  o jogo abre no **modo toque**: arraste o dedo para mirar e deslize para bater.
+- **Preparação (celular):** o primeiro jogador escolhe o campo (4 por jogo), o tamanho da partida, quantas CPUs e o nível.
+- **PRONTO:** cada um segura o celular como no desenho, aponta para a TV e toca em **PRONTO**. No iPhone aparece o pedido de
+  permissão do sensor: aceite. A mira ficou torta? **CENTRALIZAR**.
+- **Partida:** 1 a 4 pessoas; quem sobra assiste e entra na próxima. O celular vibra e faz som quando você acerta.
+- **Segure firme.** O celular não pode voar na TV.
+
+Por dentro: `shared/motion/engine.js` é o motor comum (o contrato da simulação está no topo do arquivo), `sensor.js` lê o
+giroscópio e reconhece os golpes, `phone.js` e `grips.js` fazem a tela do celular e `tv.js` tem câmera 3D, bonecos,
+partículas e sons, em ES5. Cada jogo tem só `games/<id>/{game,sim,tv,phone}.js`.
+Testes: `node --test test/motion-*.test.js` (com `MOTION_ID=golfe`, só um jogo) e `test/<id>.test.js`.
+Fotos: `node test/motion-shot.js tenis --shots 3,8,end --level 0 --players 2 --out <pasta>`.

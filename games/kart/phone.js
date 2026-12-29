@@ -2,11 +2,38 @@
   const A = ARCADE;
   // Nomes dos itens; os desenhos vêm de /shared/kart/icons.js (o mesmo traço da TV).
   const items = { rocket: 'FOGUETE', bomb: 'BOMBA', oil: 'ÓLEO', banana: 'BANANA', nitro: 'NITRO', clock: 'RELÓGIO', shield: 'ESCUDO', boost: 'TURBO', rapid: 'RAJADA', mine: 'MINA' };
-  const TRACKS = { race: 'Circuito Aurora', battle: 'Forte Prisma' };
   let context = null, controller = null, lastItem = null;
   function css() {
     if (!document.getElementById('kart-phone-css')) { const link = document.createElement('link'); link.id = 'kart-phone-css'; link.rel = 'stylesheet'; link.href = '/shared/kart/phone.css'; document.head.appendChild(link); }
     if (!window.KartIcons && !document.getElementById('kart-icons-js')) { const s = document.createElement('script'); s.id = 'kart-icons-js'; s.src = '/shared/kart/icons.js'; s.onload = () => { lastItem = null; if (A.redraw) A.redraw(); }; document.head.appendChild(s); }
+    if (!window.MotionSensor && !document.getElementById('kart-motion-js')) { const m = document.createElement('script'); m.id = 'kart-motion-js'; m.src = '/shared/motion/sensor.js'; document.head.appendChild(m); }
+  }
+  // ---------- volante por inclinação (/shared/motion/sensor.js) ----------
+  // Ângulo do celular (graus, + = direita) → direção de -1 a 1: zona morta, curva suave, tudo em 34°.
+  const TILT = { dead: 3, full: 34, stale: 1500 };
+  function tiltSteer(roll) {
+    if (!Number.isFinite(roll)) return 0;
+    const deg = ((roll + 180) % 360 + 360) % 360 - 180;
+    const t = Math.min(1, Math.max(0, Math.abs(deg) - TILT.dead) / (TILT.full - TILT.dead));
+    return Math.round(Math.sign(deg) * (.75 * t + .25 * t * t) * 100) / 100 || 0;
+  }
+  const store = { get() { try { return localStorage.getItem('kart_tilt') === '1'; } catch (_) { return false; } }, set(v) { try { localStorage.setItem('kart_tilt', v ? '1' : '0'); } catch (_) { /* sem armazenamento */ } } };
+  const tilt = { want: store.get(), state: 'off' };   // state: off, asking, on, denied, none
+  const tilting = () => tilt.want && tilt.state === 'on';
+  const TILT_TEXT = {
+    off: 'Segure o celular como um volante e vire. Os botões ficam nos polegares.', asking: 'Pedindo o sensor…', on: 'Ligado. Vire o celular para fazer a curva.',
+    denied: 'O celular não deixou usar o sensor. Você pilota com o analógico.', none: 'Sem sensor aqui (precisa de HTTPS e giroscópio). Você pilota com o analógico.',
+  };
+  function askTilt() {   // sempre dentro de um toque: o iPhone exige
+    const M = window.MotionSensor;
+    tilt.want = true; tilt.state = 'asking';
+    if (!M) { tilt.state = 'none'; tilt.want = false; return; }
+    M.wheel = true;
+    M.request().then(r => {
+      tilt.state = r === 'ok' ? 'on' : r;
+      if (r === 'ok') M.center(); else tilt.want = false;
+      store.set(tilt.want); if (A.redraw) A.redraw();
+    });
   }
   const I = () => window.KartIcons;
   const portrait = (i, color, cls = 'ks-portrait') => `<span class="${cls}" style="background:${I() ? I().driverBg(i) : '#cfe2ee'}">${I() ? I().driver(i, color) : ''}</span>`;
@@ -23,7 +50,7 @@
       this.root = root; this.matchId = context.G.matchId; this.pointers = new Map(); this.keys = new Set();
       this.steer = 0; this.stickId = null; this.queue = []; this.lastSent = -Infinity; this.lastState = null; this.dead = false;
       this.connected = true; this.focused = !document.hidden; this.portrait = false; this.lastHaptic = -Infinity;
-      this.pending = null; this.pendingAt = Infinity;
+      this.pending = null; this.pendingAt = Infinity; this.tilt = tilting() && !!window.MotionSensor; this.tiltAt = -Infinity;
       this.abort = new AbortController(); const options = { signal: this.abort.signal };
       this.stick = root.querySelector('[data-stick]'); this.knob = root.querySelector('.kart-stick-knob'); this.conn = root.querySelector('.kart-conn');
       const capture = (el, id) => { try { el.setPointerCapture(id); } catch (_) { /* Synthetic/unsupported pointer capture. */ } };
@@ -32,6 +59,12 @@
         e.preventDefault(); this.stickId = e.pointerId; capture(this.stick, e.pointerId); this.move(e); this.request();
       }, options);
       this.stick.addEventListener('pointermove', e => { if (e.pointerId === this.stickId) { e.preventDefault(); this.move(e); this.request(); } }, options);
+      if (this.tilt) {
+        this.wheel = root.querySelector('.kart-wheel-view');
+        this.unlisten = window.MotionSensor.listen(f => this.lean(f.roll));
+        const center = root.querySelector('[data-center]');
+        if (center) center.addEventListener('pointerdown', e => { e.preventDefault(); this.recenter(); this.haptic(15); }, options);
+      }
       const releaseStick = e => { if (e.pointerId !== this.stickId) return; this.stickId = null; this.steer = 0; this.paintStick(0, 0); this.request(); };
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.stick.addEventListener(type, releaseStick, options);
       for (const button of root.querySelectorAll('[data-control]')) {
@@ -79,7 +112,11 @@
     // mais confortável; some sozinho ou com um toque. Girar o celular solta o que estava apertado.
     orientation() {
       const portrait = this.coarse.matches && !this.landscape.matches;
-      if (portrait !== this.portrait) { this.portrait = portrait; this.clear(); this.tip(portrait); }
+      if (portrait !== this.portrait) {
+        const turned = this.turned; this.turned = true; this.portrait = portrait; this.clear(); this.tip(portrait);
+        // Girou de em pé para deitado (ou o contrário): a posição nova vira o centro do volante.
+        if (this.tilt && turned) { clearTimeout(this.leanT); this.leanT = setTimeout(() => this.recenter(), 450); }
+      }
       this.root.classList.toggle('portrait', portrait);
       this.request();
     }
@@ -99,6 +136,15 @@
       if (this.conn) this.conn.hidden = on;
       if (!on) this.clear(); else this.request();
     }
+    lean(roll) {
+      this.tiltAt = performance.now();
+      this.steer = tiltSteer(roll);
+      if (this.wheel) this.wheel.style.transform = `rotate(${Math.max(-70, Math.min(70, Math.round(roll)))}deg)`;
+      this.request();
+    }
+    recenter() { if (this.tilt && !this.dead) window.MotionSensor.center(); }
+    // Durante a contagem a pessoa ainda está ajeitando o celular: cada número recentra o volante.
+    countdown(n) { if (n !== this.lastCount) { this.lastCount = n; this.recenter(); } }
     move(e) {
       const r = this.stick.getBoundingClientRect(), radius = Math.max(1, r.width * .31);
       const x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / radius));
@@ -113,7 +159,7 @@
     paint() { const held = this.held(); for (const b of this.root.querySelectorAll('[data-control]')) { const pressed = held.has(b.dataset.control); b.classList.toggle('held', pressed); b.setAttribute('aria-pressed', String(pressed)); } }
     state() {
       const held = this.held(), active = this.available();
-      return { t: 'input', matchId: this.matchId, steer: active ? (this.keys.has('left') || this.keys.has('right') ? Number(this.keys.has('right')) - Number(this.keys.has('left')) : this.steer) : 0,
+      return { t: 'input', matchId: this.matchId, steer: active ? (this.keys.has('left') || this.keys.has('right') ? Number(this.keys.has('right')) - Number(this.keys.has('left')) : this.tilt && performance.now() - this.tiltAt > TILT.stale ? 0 : this.steer) : 0,
         throttle: active && held.has('throttle'), drift: active && held.has('drift'), item: active && held.has('item'), boost: active && held.has('boost'), active };
     }
     static sameButtons(a, b) { return !!a && !!b && ['throttle', 'drift', 'item', 'boost', 'active'].every(k => a[k] === b[k]); }
@@ -167,31 +213,44 @@
       this.previous = { ...priv };
     }
     destroy() {
-      this.clear(); this.dead = true; clearInterval(this.interval); clearTimeout(this.pending); this.abort.abort();
+      this.clear(); this.dead = true; if (this.unlisten) this.unlisten(); clearTimeout(this.leanT); clearTimeout(this.tipT); clearInterval(this.interval); clearTimeout(this.pending); this.abort.abort();
       for (const query of [this.coarse, this.landscape]) if (!query.removeEventListener && query.removeListener) query.removeListener(this.onOrientation);
       if (this.locked && screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
     }
   }
+  // Pista, rivais e nível: só quem é o primeiro piloto mexe; os outros leem o que foi escolhido.
+  function options(c, host) {
+    const g = c.G, tracks = g.tracks || [], levels = g.levels || [], bots = Math.min(g.cpuCount || 0, 4 - g.roster.length);
+    const chip = (a, value, label, sel) => `<button class="ks-chip ${sel ? 'sel' : ''}" data-a="${a}" data-value="${value}" aria-pressed="${!!sel}">${label}</button>`;
+    const chosen = g.trackChoice === 'sorteio' ? 'Sorteio' : (tracks.find(t => t.id === g.trackChoice) || {}).name || g.trackName || '';
+    if (!host) return `<div class="ks-block"><h3 class="ks-title">${g.mode === 'race' ? 'Pista' : 'Arena'}</h3><p class="ks-picked"><b>${c.esc(chosen)}</b>${bots > 0 ? ` · ${bots} CPU${bots > 1 ? 's' : ''}, nível ${c.esc(levels[g.cpuLevel] || '').toLowerCase()}` : ' · sem CPU'}</p></div>`;
+    return `<div class="ks-block"><h3 class="ks-title">${g.mode === 'race' ? 'Pista' : 'Arena'}</h3><div class="ks-chips two">${tracks.map(t => chip('kart-track', t.id, c.esc(t.name), g.trackChoice === t.id)).join('')}${chip('kart-track', 'sorteio', '🎲 Sorteio', g.trackChoice === 'sorteio')}</div></div>
+      <div class="ks-block"><h3 class="ks-title">Rivais da CPU <small>entram nas vagas livres</small></h3><div class="ks-chips four">${[0, 1, 2, 3].map(n => chip('kart-cpus', n, n ? String(n) : 'Sem', g.cpuCount === n)).join('')}</div>
+      ${g.cpuCount ? `<div class="ks-chips three">${levels.map((name, i) => chip('kart-level', i, c.esc(name), g.cpuLevel === i)).join('')}</div>` : ''}</div>`;
+  }
+  const tiltBlock = () => `<div class="ks-block"><h3 class="ks-title">Direção</h3><button class="ks-switch ${tilt.want ? 'on' : ''}" data-a="kart-tilt" role="switch" aria-checked="${tilt.want}"><span class="ks-knob" aria-hidden="true"></span><b>Volante: inclinar o celular</b></button><p class="ks-tilt ${tilt.state === 'denied' || tilt.state === 'none' ? 'bad' : ''}" role="status">${tilt.want && tilt.state === 'off' ? 'O sensor liga quando você tocar em ESTOU PRONTO.' : TILT_TEXT[tilt.state]}</p></div>
+  `;
   function setup(c) {
     const g = c.G, p = mine(c), host = c.you.pid === g.hostPid;
-    const mode = `<div class="ks-block"><h3 class="ks-title">Disputa <small>${host ? 'você escolhe' : 'o primeiro piloto escolhe'}</small></h3><div class="ks-modes">${[['race', 'flag', 'CORRIDA', '3 voltas · ' + TRACKS.race], ['battle', 'burst', 'BATALHA', '2 minutos · ' + TRACKS.battle]].map(([id, icon, label, sub]) => `<button class="ks-mode ${id} ${g.mode === id ? 'sel' : ''}" data-a="kart-mode" data-mode="${id}" aria-pressed="${g.mode === id}" ${host ? '' : 'disabled'}>${misc(icon)}<b>${label}</b><small>${sub}</small></button>`).join('')}</div></div>`;
+    const mode = `<div class="ks-block"><h3 class="ks-title">Disputa <small>${host ? 'você escolhe' : 'o primeiro piloto escolhe'}</small></h3><div class="ks-modes">${[['race', 'flag', 'CORRIDA', '3 voltas'], ['battle', 'burst', 'BATALHA', '2 minutos']].map(([id, icon, label, sub]) => `<button class="ks-mode ${id} ${g.mode === id ? 'sel' : ''}" data-a="kart-mode" data-mode="${id}" aria-pressed="${g.mode === id}" ${host ? '' : 'disabled'}>${misc(icon)}<b>${label}</b><small>${sub}</small></button>`).join('')}</div></div>` + options(c, host);
     const roster = `<div class="ks-block ks-roster"><h3 class="ks-title">Pilotos <small>${g.roster.length}/4</small></h3>${g.roster.map(x => `<p>${portrait(x.driver, x.color)}${face(c, x, 28)}<span class="nm">${c.esc(x.name)}</span><span class="ks-tag ${x.ready ? 'ready' : 'wait'}">${x.ready ? 'pronto' : 'escolhendo…'}</span></p>`).join('')}</div>`;
     if (!p) return `<section class="kart-ui kart-setup">${hero('Arcade', 'Kart', 'Na torcida · você continua nesta sala')}${mode}${roster}<button class="ks-btn go" data-a="kart-seat" ${g.roster.length >= 4 ? 'disabled' : ''}>${misc('flag')}Entrar na largada</button><p class="ks-note">Até 4 pilotos por partida.</p></section>`;
     return `<section class="kart-ui kart-setup">${hero('Arcade', 'Kart', 'Seu celular é o volante')}${mode}
       <div class="ks-block"><h3 class="ks-title">Seu piloto</h3><div class="ks-grid">${g.drivers.map((name, i) => `<button class="ks-choice ${p.driver === i ? 'sel' : ''}" data-a="kart-driver" data-value="${i}" aria-pressed="${p.driver === i}">${portrait(i, p.color)}<b>${c.esc(name)}</b></button>`).join('')}</div></div>
       <div class="ks-block"><h3 class="ks-title">Seu kart <small>mesma velocidade, só o estilo</small></h3><div class="ks-grid">${g.karts.map((name, i) => `<button class="ks-choice ${p.kart === i ? 'sel' : ''}" data-a="kart-kart" data-value="${i}" aria-pressed="${p.kart === i}"><span class="ks-kart">${I() ? I().kart(i, p.color) : ''}</span><b>${c.esc(name)}</b></button>`).join('')}</div></div>
+      ${tiltBlock()}
       <button class="ks-btn ready ${p.ready ? 'on' : ''}" data-a="kart-ready">${p.ready ? 'Pronto · mudar' : 'Estou pronto'}</button>
       ${roster}
       ${host ? `<button class="ks-btn go" data-a="kart-start" ${g.canStart ? '' : 'disabled'}>${misc('flag')}Largar!</button>` : '<p class="ks-note">Aguarde o primeiro piloto tocar em LARGAR.</p>'}
       ${g.error ? `<p class="ks-error" role="alert">${misc('burst')}${c.esc(g.error)}</p>` : ''}
-      <p class="ks-note">Segure A para acelerar. Segure B na curva e solte para ganhar turbo.</p>
+      <p class="ks-note">Segure A para acelerar. Aperte A bem na hora do JÁ!: largada turbo. Segure B na curva e solte: turbo.</p>
       <button class="ks-btn ghost" data-a="kart-seat">Ficar na torcida</button></section>`;
   }
   function controls(c) {
     const p = mine(c);
-    const pad = window.KartGamepad ? window.KartGamepad.html({ player: portrait(p.driver, p.color) + face(c, p, 22) + c.esc(p.name) }) : '<p>Carregando controle…</p>';
-    return `<section class="kart-controller kart-ui" id="kart-controller" aria-label="Controle do kart" style="--player-color:${c.esc(p.color)}">
-      <div class="kart-tip" hidden role="status"><span class="kart-tip-phone" aria-hidden="true"></span><b>Dica: deitado fica mais confortável</b><small>Mas dá para jogar assim mesmo. Toque para fechar.</small></div>
+    const pad = window.KartGamepad ? window.KartGamepad.html({ player: portrait(p.driver, p.color) + face(c, p, 22) + c.esc(p.name), tilt: tilting() }) : '<p>Carregando controle…</p>';
+    return `<section class="kart-controller kart-ui${tilting() ? ' tilt' : ''}" id="kart-controller" aria-label="Controle do kart" style="--player-color:${c.esc(p.color)}">
+      <div class="kart-tip" hidden role="status"><span class="kart-tip-phone" aria-hidden="true"></span>${tilting() ? '<b>Em pé ou deitado: vire como um volante</b><small>Torto? Toque em CENTRALIZAR. Toque aqui para fechar.</small>' : '<b>Dica: deitado fica mais confortável</b><small>Mas dá para jogar assim mesmo. Toque para fechar.</small>'}</div>
       <div class="kart-conn" hidden role="alert"><h2>Conexão perdida</h2><p>Reconectando…</p></div>
       ${pad}
     </section>`;
@@ -200,33 +259,37 @@
     const g = c.G, p = g.world && g.world.karts.find(x => x.pid === c.you.pid), priv = g.private || {};
     const put = (id, text) => { const e = document.getElementById(id); if (e && e.textContent !== text) e.textContent = text; };
     // Battle only: HP is the one private number worth a glance (the TV shows it too, but not per phone).
-    put('kart-status', g.phase === 'loading' ? 'CARREGANDO…' : g.phase === 'countdown' ? `LARGADA EM ${g.countdown}` : p && p.respawn > 0 ? `VOLTANDO ${Math.ceil(p.respawn)}` : p && p.finished ? 'CHEGOU!' : g.mode === 'battle' && priv.hp != null ? `♥ ${Math.max(0, Math.ceil(priv.hp))}` : p && p.lap != null && g.mode === 'race' ? `VOLTA ${Math.min(3, p.lap + 1)}/3 · ${p.position}º` : '');
+    put('kart-status', g.phase === 'loading' ? 'CARREGANDO…' : g.phase === 'countdown' ? `LARGADA EM ${g.countdown}` : p && p.respawn > 0 ? `VOLTANDO ${Math.ceil(p.respawn)}` : p && p.finished ? 'CHEGOU!' : g.mode === 'battle' && priv.hp != null ? `♥ ${Math.max(0, Math.ceil(priv.hp))}` : p && p.lap != null && g.mode === 'race' ? `${p.position}º · V${Math.min(3, p.lap + 1)}/3` : '');
     const item = priv.item || null;
     if (item !== lastItem) { lastItem = item; const slot = document.getElementById('kart-item'); if (slot) { slot.innerHTML = item && I() ? I().item(item) : ''; slot.className = 'kart-item-slot' + (item ? ' ready' : ''); } }
     put('kart-item-name', item ? items[item] : 'SEM ITEM');
     put('kart-boost-state', priv.boostCooldown > 0 ? `${Math.ceil(priv.boostCooldown)}s` : 'TURBO');
+    put('kart-help', g.phase === 'countdown' ? 'APERTE A NO JÁ! = LARGADA TURBO' : 'SEGURE A PARA ACELERAR');
     if (controller) {
+      if (g.phase === 'countdown') controller.countdown(g.countdown);
       controller.root.querySelector('.kart-item').classList.toggle('empty', !item);
       controller.root.querySelector('.kart-boost').classList.toggle('cooldown', priv.boostCooldown > 0);
-      const drift = controller.root.querySelector('.kart-drift');
-      drift.style.setProperty('--charge', Math.min(1, (priv.driftCharge || 0) / 2.5));
-      drift.classList.toggle('charged', priv.driftCharge >= .65);
+      for (const drift of [controller.root.querySelector('.kart-drift'), controller.tilt && controller.root.querySelector('.kart-tilt-drift')]) if (drift) {
+        drift.style.setProperty('--charge', Math.min(1, (priv.driftCharge || 0) / 2.5));
+        drift.classList.toggle('charged', priv.driftCharge >= .65);
+      }
       controller.feedback(priv);
     }
   }
   function results(c) {
     const g = c.G, results = (g.world && g.world.results) || [], battle = g.mode === 'battle';
-    const info = p => battle ? `${p.kills || 0} KO${p.kills === 1 ? '' : 's'}` : p.finished ? `${Math.floor(p.finishTime / 60)}:${String(Math.floor(p.finishTime % 60)).padStart(2, '0')}.${Math.floor(p.finishTime % 1 * 10)}` : `${p.lap} volta${p.lap === 1 ? '' : 's'}`;
-    const driverOf = p => (g.roster.find(x => x.pid === p.pid) || {}).driver || 0;
-    return `<section class="kart-ui kart-setup">${hero('Resultado', 'Kart', (battle ? 'Fim da batalha' : 'Fim da corrida') + ' · ' + TRACKS[g.mode])}
+    const info = p => battle ? `${p.kills || 0} KO${p.kills === 1 ? '' : 's'}` : p.finished ? `${Math.floor(p.finishTime / 60)}:${String(Math.floor(p.finishTime % 60)).padStart(2, '0')}.${Math.floor(p.finishTime % 1 * 10)}` : 'não chegou';
+    const driverOf = p => (g.roster.concat(g.cpus || []).find(x => x.pid === p.pid) || {}).driver || 0;
+    return `<section class="kart-ui kart-setup">${hero('Resultado', 'Kart', (battle ? 'Fim da batalha' : 'Fim da corrida') + ' · ' + c.esc(g.trackName || ''))}
       <div class="ks-block ks-podium">${results.map((p, i) => `<div class="ks-place p${i + 1} ${p.pid === c.you.pid ? 'me' : ''}"><span class="ks-n">${i + 1}º</span>${portrait(driverOf(p), p.color)}${face(c, p, 28)}<b>${c.esc(p.name || (g.roster.find(x => x.pid === p.pid) || {}).name || 'Piloto')}</b><small>${info(p)}</small></div>`).join('')}</div>
       ${c.you.pid === g.hostPid ? `<button class="ks-btn go" data-a="kart-again">${misc('flag')}Jogar de novo</button>` : '<p class="ks-note">O primeiro piloto pode iniciar outra partida.</p>'}</section>`;
   }
+  A.kartTilt = tiltSteer;   // para os testes
   A.register('kart', { phone: {
     key(c) {
       const g = c.G;
       if (!g) return 'loading';
-      return g.matchId + ':' + (I() ? 'i' : '') + ':' + (driving(c) ? 'controller' : JSON.stringify([g.phase, g.mode, g.roster, g.error, g.tvReady]));
+      return g.matchId + ':' + (I() ? 'i' : '') + ':' + (driving(c) ? 'controller' + tilting() : JSON.stringify([g.phase, g.mode, g.roster, g.error, g.tvReady, g.trackChoice, g.cpuCount, g.cpuLevel, tilt.want, tilt.state]));
     },
     html(c) {
       css();
@@ -238,7 +301,13 @@
     },
     act(a, el, c) {
       const actions = { 'kart-ready':'kart-ready', 'kart-start':'kart-start', 'kart-again':'kart-again', 'kart-seat':'kart-seat' };
+      if (a === 'kart-tilt') { if (tilt.want) { tilt.want = false; tilt.state = 'off'; store.set(false); } else askTilt(); if (A.redraw) A.redraw(); return; }
+      // Preferência guardada de outra vez: o sensor precisa de um toque, e este serve.
+      if ((a === 'kart-ready' || a === 'kart-start' || a === 'kart-again') && tilt.want && tilt.state === 'off') askTilt();
       if (actions[a]) return c.send({ t: actions[a] });
+      if (a === 'kart-track') c.send({ t:'kart-track', id:el.dataset.value });
+      if (a === 'kart-cpus') c.send({ t:'kart-cpus', n:Number(el.dataset.value) });
+      if (a === 'kart-level') c.send({ t:'kart-level', n:Number(el.dataset.value) });
       if (a === 'kart-mode') c.send({ t:'kart-mode', mode:el.dataset.mode });
       if (a === 'kart-driver') c.send({ t:'kart-select', driver:Number(el.dataset.value) });
       if (a === 'kart-kart') c.send({ t:'kart-select', kart:Number(el.dataset.value) });

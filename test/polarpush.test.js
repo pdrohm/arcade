@@ -16,6 +16,8 @@ function world(level, n = 2, seed = 1) {
   const w = Sim.create(ents(n), { level, seed, cpuLevel: 1 });
   w.disco.next = 1e9;            // sem Disco, a menos que o teste peça
   w.fishNext = 1e9; w.pickNext = 1e9;
+  w.rollNext = 1e9; w.thinNext = 1e9;   // nem bola gigante nem gelo fino
+  for (const p of w.ps) p.boia = 0;     // e sem a foca: caiu, saiu
   return w;
 }
 function run(w, secs, inputs) {
@@ -263,6 +265,116 @@ test('CPU pendurada martela A e empurra para dentro; makeBot assume a vaga', () 
   Sim.makeBot(w, 1); assert.equal(w.ps[1].bot, true);
 });
 
+// ---------- duplas, prêmios e novidades ----------
+const duo = (level, seed = 1, bot) => {
+  const w = Sim.create(ents(4, bot).map((e, i) => Object.assign(e, { team: i % 2 })), { level, seed, cpuLevel: 1 });
+  if (!bot) { w.disco.next = w.fishNext = w.pickNext = w.rollNext = w.thinNext = 1e9; for (const p of w.ps) p.boia = 0; }
+  return w;
+};
+const fxOf = (w, k) => w.fx.filter(f => f.k === k);
+
+test('duplas: a rodada acaba quando só sobra uma dupla e os dois dela ganham', () => {
+  const w = duo('melt'); const [a, b, c, d] = w.ps;   // a e c × b e d
+  place(a, 6, 8); place(c, 10, 8); place(b, C + 9, C); place(d, 8, 11);
+  run(w, 1.5, []); assert.ok(b.out && !w.result, 'a dupla ainda tem alguém');
+  Sim._.eliminate(w, a, 'boom'); run(w, DT, []); assert.ok(!w.result);
+  place(d, C, C + 9); run(w, 1.5, []);
+  assert.deepEqual(w.result.winners.slice().sort(), [0, 2], 'quem já caiu também ganha com a dupla');
+  assert.equal(w.result.order.length, 4);
+  assert.deepEqual(w.result.order.slice(0, 2).sort(), [0, 2]);
+});
+
+test('duplas: raio, bola e Peso não pegam no parceiro; encostar no parceiro pendurado salva', () => {
+  const w = duo('polar'); const [a, b, c, d] = w.ps;
+  place(a, 5, 8); place(b, 8, 5); place(c, 11, 8); place(d, 8, 11);
+  Sim._.givePower(w, a, 'raio'); run(w, 6.1, []);
+  assert.ok(b.stun > 0 && d.stun > 0, 'rivais tontos'); assert.ok(!(c.stun > 0), 'parceiro não');
+
+  const v = duo('melt'); const [e, , g] = v.ps; place(v.ps[1], 8, 3); place(v.ps[3], 8, 13);
+  place(e, 6, 8, { balls: 1, pw: 'neve', pt: 9, dir: 0 }); place(g, 9, 8);
+  run(v, DT, [{ x: 1, y: 0, bp: true }]); run(v, 0.6, []);
+  assert.ok(Math.abs(g.vx) < 0.5, 'a bola passa pelo parceiro');
+
+  const h = duo('melt', 2); const [p, , q] = h.ps; place(h.ps[1], 8, 3); place(h.ps[3], 8, 13);
+  place(q, C + h.R + 0.2, C); place(p, 4, 4); run(h, DT, []); assert.ok(q.hang > 0);
+  place(p, q.x - 1.3, C); p.vx = 4; h.fx.length = 0;
+  run(h, 0.4, [{ x: 1, y: 0 }]);
+  assert.ok(!q.out && q.hang === 0, 'subiu com ajuda'); assert.equal(fxOf(h, 'save').length, 1);
+
+  const k = duo('melt', 3); const [m, , n] = k.ps; place(k.ps[1], 8, 3); place(k.ps[3], 8, 13);
+  place(m, 7, 8, { pw: 'peso', pt: 5 }); place(n, 8.2, 8); m.vx = 3; run(k, 0.3, []);
+  assert.equal(n.pw, null, 'o Peso não passa para o parceiro');
+});
+
+test('duplas só de CPU terminam em todas as arenas', () => {
+  for (const lv of Sim.levels) {
+    const w = duo(lv.id, 21, true); let n = 0, max = 0;
+    while (!w.result && n < 130 / DT) { Sim.step(w, w.ps.map(p => Sim.bot(w, p.slot, 1, DT)), DT); w.fx.length = 0; if (n++ % 30 === 0) max = Math.max(max, JSON.stringify(Sim.snapshot(w)).length); }
+    assert.ok(w.result, lv.id); assert.equal(w.result.order.length, 4);
+    if (w.result.winners.length === 2) assert.equal(w.ps[w.result.winners[0]].team, w.ps[w.result.winners[1]].team);
+    assert.ok(max < 1500, 'retrato pequeno: ' + max);
+  }
+});
+
+test('prêmios: quem derruba leva o crédito; batidas, subidas e banhos contam', () => {
+  assert.ok(Sim.awards.length >= 3 && Sim.awards.length <= 4);
+  const w = world('melt', 3); const [a, b, c] = w.ps;
+  for (const s of w.ps) for (const aw of Sim.awards) { assert.equal(w.stats[s.slot][aw.id], 0); assert.ok(aw.t && aw.s.includes('{n}')); }
+  place(b, C + w.R - 0.7, C); place(a, C + w.R - 3, C, { dir: 0 }); place(c, 4, 8);
+  run(w, 2, i => [{ x: i < 25 ? 1 : -1, y: 0, ap: i === 0 }]);
+  assert.ok(b.out, 'b caiu'); assert.ok(!a.out);
+  assert.equal(w.stats[0].quedas, 1); assert.ok(w.stats[0].batidas >= 1); assert.equal(w.stats[1].banhos, 1);
+  const ko = fxOf(w, 'ko'); assert.equal(ko.length, 1); assert.equal(ko[0].s, 0); assert.equal(ko[0].v, 1);
+});
+
+test('boia: na primeira queda a foca devolve ao gelo; a segunda vale; sem boia no Pânico Polar e no fim', () => {
+  const w = world('melt', 3); const [a] = w.ps; a.boia = 1;
+  assert.equal(Sim.create(ents(2), { level: 'melt', seed: 1 }).ps[0].boia, 1);
+  assert.ok(!(Sim.create(ents(2), { level: 'polar', seed: 1 }).ps[0].boia > 0));
+  place(a, C + 9, C); place(w.ps[1], 4, 8); run(w, 1.4, []);
+  assert.ok(!a.out && a.back > 0, 'voando de volta');
+  const s = Sim.snapshot(w).ps[0]; assert.ok(s.bk >= 0 && !s.bo);
+  run(w, Sim._.BACK_T, []);
+  assert.ok(a.back === 0 && !a.out && Sim._.edgeDist(w, a.x, a.y) > 1, 'caiu no gelo'); assert.ok(a.safe > 0);
+  assert.equal(fxOf(w, 'land').length, 1);
+  run(w, 1.1, []); place(a, C + 9, C); run(w, 1.5, []); assert.ok(a.out, 'a segunda queda tira');
+  const v = world('melt', 3); v.ps[0].boia = 1; v.t = Sim._.SD_AT; v.sd = true;
+  Sim._.eliminate(v, v.ps[0], 'water'); assert.ok(v.ps[0].out, 'na morte súbita não tem foca');
+});
+
+test('gelo fino: racha avisando, vira buraco, pendura quem está em cima e congela de novo', () => {
+  const w = world('melt', 2); const [a, b] = w.ps; place(b, 4, 8); place(a, 9, 8);
+  assert.ok(Sim._.addThin(w, 9, 8, 1.05, 1, 3));
+  run(w, 0.9, []); assert.equal(a.hang, 0, 'na rachadura ainda dá para sair'); assert.equal(Sim.snapshot(w).thin[0].h, 0);
+  run(w, 0.3, []); assert.ok(a.hang > 0, 'caiu no buraco'); assert.ok(Sim.snapshot(w).ps[0].hx !== undefined);
+  const n = Sim.bot(w, 0, 2, DT); assert.ok(Number.isFinite(n.x));
+  let i = 0; while (a.hang > 0 && !a.out && i++ < 90) { const inp = Sim.bot(w, 0, 2, DT); Sim.step(w, [inp, {}], DT); }
+  assert.ok(!a.out && a.climbs === 1, 'subiu do buraco');
+  run(w, 3, [{ x: 1, y: 0 }]); assert.equal(w.thin.length, 0, 'congelou de novo');
+});
+
+test('bola de neve gigante: avisa a faixa, atravessa, empurra e quebra o muro', () => {
+  const w = world('polar', 2); const [a, b] = w.ps; place(a, C, C); place(b, C, C);
+  w.rollNext = 0; run(w, DT, []); assert.ok(w.roll && Sim.snapshot(w).roll.w > 1, 'aviso de pelo menos 1 s');
+  place(a, C - Math.sin(w.roll.a) * w.roll.off, C + Math.cos(w.roll.a) * w.roll.off);
+  place(b, C + Math.sin(w.roll.a) * 4.5, C - Math.cos(w.roll.a) * 4.5);
+  run(w, 1.5, []); assert.ok(Math.hypot(a.vx, a.vy) < 0.5, 'no aviso ninguém leva');
+  let hit = 0; run(w, 3, () => { hit = Math.max(hit, Math.hypot(a.vx, a.vy)); return []; });
+  assert.ok(hit > 5, 'empurrão forte ' + hit); assert.equal(w.roll, null);
+  assert.ok(w.walls.some(h => h === 0), 'abriu buraco no muro');
+});
+
+test('poderes novos: bola gigante cresce e varre; turbo recarrega a investida rápido', () => {
+  const w = world('melt', 3); const [a, b, c] = w.ps; place(a, 4, 8, { dir: 0 }); place(b, 8, 8); place(c, 8, 12);
+  Sim._.givePower(w, a, 'giga'); run(w, DT, [{ x: 1, y: 0, bp: true }]);
+  assert.equal(w.shots[0].k, 'giga'); const r0 = w.shots[0].r; let push = 0;
+  run(w, 0.8, () => { push = Math.max(push, b.vx); return []; });
+  assert.ok(push > 5); assert.ok(!w.shots[0] || w.shots[0].r > r0);
+  const v = world('melt', 2); const [d, e] = v.ps; place(d, 6, 6, { meter: 0 }); place(e, 10, 10, { meter: 0 });
+  Sim._.givePower(v, d, 'turbo'); run(v, 0.3, []);
+  assert.ok(d.meter > e.meter * 2.5, `${d.meter} × ${e.meter}`);
+});
+
 // ---------- sala de verdade ----------
 async function freePort() {
   const s = net.createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r));
@@ -295,7 +407,7 @@ test('sala: TV + celulares, 3-2-1, entradas, TV recebe o mundo e o celular só o
   const b = await add({ t: 'join', room: 'POLR', pid: 'bravo', name: 'Bia', color: 'ciano' });
   a.send({ t: 'play', id: 'polarpush' });
   await until(() => a.game && a.game.phase === 'setup');
-  assert.equal(a.game.levels.length, 4);
+  assert.equal(a.game.levels.length, 5);
   a.send({ t: 'bash-level', level: 3 });
   await until(() => a.game.level === 3);
   assert.deepEqual(a.game.controls.buttons.map(x => x.label), ['INVESTIR', 'BOMBA']);

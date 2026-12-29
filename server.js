@@ -537,7 +537,7 @@ function secHeaders(extra) {
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
     // camera=(self): o celular precisa da câmera para ler o QR code da sala. Só a nossa própria
     // página pode pedir — nada que venha de fora. O browser ainda pergunta antes de ligar.
-    'Permissions-Policy': 'geolocation=(), microphone=(), camera=(self), interest-cohort=()',
+    'Permissions-Policy': 'geolocation=(), microphone=(), camera=(self), accelerometer=(self), gyroscope=(self), interest-cohort=()',
   }, extra || {});
 }
 function serve(res, fp) {

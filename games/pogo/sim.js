@@ -1,24 +1,35 @@
 // Pogo Pandemonium: tabuleiro 8×8, cada um num pula-pula. Cair numa casa pinta da sua cor.
 // O que vale no fim são os pontos guardados: pegar a caixa "!" troca as suas casas por pontos
 // (e elas voltam a ficar brancas). No Pogo-a-Gogo não tem caixa: quem fecha um laço pontua.
+// Tinta (ink): o número gravado na casa. Sozinho é o slot da pessoa; em dupla os dois usam a mesma tinta.
+// Hora do ouro: nos últimos 20 s tudo que é guardado vale em dobro.
 // Só o servidor roda este arquivo (ver o contrato em shared/bash/engine.js).
 'use strict';
 
 const N = 8, CELLS = N * N, ROUND = 90;
 const HOP = 0.2, HOP_FAST = 0.13, BOOTS = 6, LOCK = 8, STUN = 1.5;
-const MISSILE_SPEED = 10, TNT_FUSE = 3, CRATE_FIRST = 3, CRATE_AGAIN = 2;
+const MISSILE_SPEED = 10, TNT_FUSE = 3, CRATE_FIRST = 3, CRATE_AGAIN = 2, GOLD = 20, BOLT_STUN = 1;
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];          // 0 direita, 1 baixo, 2 esquerda, 3 cima
 const STARTS = [[0, 0], [N - 1, 0], [0, N - 1], [N - 1, N - 1]];
 
 const levels = [
   { id: 'painter', name: 'Pogo Painter', short: 'Pinte casas e pegue a caixa para guardar os pontos.',
-    how: ['Pule nas casas para pintar da sua cor.', 'Pegue a caixa ! para trocar suas casas por pontos.', 'Setas pintam a fila inteira. Botas deixam mais rápido.', 'Míssil (A) deixa quem ele acerta tonto.', 'Só os pontos guardados contam no fim.'] },
+    how: ['Pule nas casas para pintar da sua cor.', 'Pegue a caixa ! para trocar suas casas por pontos.', 'Seta pinta a fila, balde pinta em volta, raio trava os outros.', 'Míssil (A) deixa quem ele acerta tonto.', 'Nos últimos 20 s a caixa é de ouro: vale o dobro!'] },
   { id: 'gogo', name: 'Pogo-a-Gogo', short: 'Sem caixa: feche laços com a sua cor para pontuar.',
-    how: ['Pinte um contorno fechado com a sua cor.', 'A borda do tabuleiro vale como parede sua.', 'Prenda 2 casas ou mais: cada uma vale 1 ponto.', 'Depois o laço apaga. Comece outro!', 'O míssil (A) sai para os 4 lados.'] },
+    how: ['Pinte um contorno fechado com a sua cor.', 'A borda do tabuleiro vale como parede sua.', 'Prenda 2 casas ou mais: cada uma vale 1 ponto.', 'Depois o laço apaga. Comece outro!', 'Míssil (A) sai para os 4 lados. No fim, tudo em dobro!'] },
   { id: 'loco', name: 'El Pogo Loco', short: 'O Doido joga dinamite. Laço fechado pinta tudo dentro.',
-    how: ['Pinte casas e pegue a caixa ! para guardar pontos.', 'Fechou um laço? Tudo dentro vira da sua cor.', 'O Doido pula na borda e joga dinamite.', 'Dinamite explode em 3 s e apaga as casas em volta.', 'No fim ele também atira mísseis!'] },
+    how: ['Pinte casas e pegue a caixa ! para guardar pontos.', 'Fechou um laço? Tudo dentro vira da sua cor.', 'O Doido pula na borda e joga dinamite.', 'Dinamite explode em 3 s e apaga as casas em volta.', 'No fim ele atira mísseis e a caixa vale o dobro!'] },
   { id: 'padlock', name: 'Pogo Padlock', short: 'Pisou na própria cor? Perde tudo. O cadeado protege.',
-    how: ['Pinte casas e pegue a caixa ! para guardar pontos.', 'Cuidado: pular na SUA cor apaga todas as suas casas.', 'O cadeado tranca suas casas por 8 s.', 'Míssil (A) acertou? Você ganha as casas da pessoa.'] },
+    how: ['Pinte casas e pegue a caixa ! para guardar pontos.', 'Cuidado: pular na SUA cor apaga todas as suas casas.', 'O cadeado tranca suas casas por 8 s.', 'Míssil (A) acertou? Você ganha as casas da pessoa.', 'Nos últimos 20 s a caixa vale o dobro!'] },
+];
+
+// prêmios do pódio (ver o contrato no motor)
+const awards = [
+  { id: 'casas', t: 'Pé de tinta', s: '{n} casas pintadas', s1: '1 casa pintada' },
+  { id: 'roubo', t: 'Mão leve', s: '{n} casas roubadas', s1: '1 casa roubada' },
+  { id: 'tiro', t: 'Mira laser', s: '{n} mísseis certeiros', s1: '1 míssil certeiro' },
+  { id: 'laco', t: 'Mestre do laço', s: '{n} casas laçadas' },
+  { id: 'tonto', t: 'Cabeça nas nuvens', s: 'tonto {n} vezes', s1: 'tonto 1 vez' },
 ];
 
 const controls = () => ({ stick: 'grid', buttons: [{ id: 'a', label: 'MÍSSIL' }] });
@@ -40,21 +51,27 @@ function create(entrants, opts) {
     level, time: 0, clock: ROUND, fx: [], result: null, seq: 1,
     tiles: new Array(CELLS).fill(-1),
     p: [], crate: null, crateT: level === 'gogo' ? Infinity : CRATE_FIRST,
-    items: [], itemT: 3 + Math.random() * 2, missiles: [], tnt: [], npc: null,
+    items: [], itemT: 3 + Math.random() * 2, missiles: [], tnt: [], npc: null, stats: [], gold: false,
   };
+  const duo = entrants.some(e => e.team === 0 || e.team === 1);
   for (const e of entrants) {
     const s = STARTS[e.slot] || STARTS[0];
-    const p = { slot: e.slot, bot: !!e.bot, name: e.name, c: s[0], r: s[1], fc: s[0], fr: s[1], tc: s[0], tr: s[1],
+    const p = { slot: e.slot, ink: duo ? Math.min.apply(null, entrants.filter(o => o.team === e.team).map(o => o.slot)) : e.slot, bot: !!e.bot, name: e.name, c: s[0], r: s[1], fc: s[0], fr: s[1], tc: s[0], tr: s[1],
       h: -1, dur: HOP, bounce: false, dir: e.slot < 2 ? 1 : 3, stun: 0, boots: 0, lock: 0, mis: false,
       sc: 0, hit: 0, note: '', noteT: 0, ai: null };
-    w.p[e.slot] = p;
-    w.tiles[idx(p.c, p.r)] = e.slot;
+    w.p[e.slot] = p; w.stats[e.slot] = {};
+    w.tiles[idx(p.c, p.r)] = p.ink;
   }
   if (level === 'loco') w.npc = { k: 0, from: 0, to: 0, h: -1, way: 1, wait: 1.5, throwT: 3, shotT: 4 };
   return w;
 }
 
 const players = w => w.p.filter(Boolean);
+const stat = (w, s, id, n) => { const o = w.stats[s]; if (o) o[id] = (o[id] || 0) + n; };
+// pontos da pessoa (ou da dupla toda) e se a tinta está trancada pelo cadeado
+const score = (w, p) => players(w).reduce((n, o) => n + (o.ink === p.ink ? o.sc : 0), 0);
+const locked = (w, ink) => players(w).some(p => p.ink === ink && p.lock > 0);
+const times = w => (w.gold ? 2 : 1);
 const ownCount = (w, s) => { let n = 0; for (let i = 0; i < CELLS; i++) if (w.tiles[i] === s) n++; return n; };
 // posição contínua (centro da casa = c + .5)
 function pos(p) {
@@ -85,9 +102,10 @@ function dirOf(inp) {
 // ---------- pintura, laços e banco ----------
 function paint(w, p, i) {
   const t = w.tiles[i];
-  if (t === p.slot) return false;
-  if (t >= 0 && w.p[t] && w.p[t].lock > 0) return false;      // cadeado: ninguém repinta
-  w.tiles[i] = p.slot;
+  if (t === p.ink) return false;
+  if (t >= 0 && locked(w, t)) return false;      // cadeado: ninguém repinta
+  w.tiles[i] = p.ink;
+  stat(w, p.slot, 'casas', 1); if (t >= 0) stat(w, p.slot, 'roubo', 1);
   return true;
 }
 // Componentes de casas que não são suas (4 vizinhos). A borda conta como sua.
@@ -122,41 +140,56 @@ function enclosed(w, s, min, diag) {
 function checkLoop(w, p) {
   if (w.level !== 'gogo' && w.level !== 'loco') return;
   // Pogo-a-Gogo: bolso de 1 casa não conta (precisa ser um contorno de verdade)
-  const inner = enclosed(w, p.slot, w.level === 'gogo' ? 2 : 1, w.level === 'gogo');
+  const inner = enclosed(w, p.ink, w.level === 'gogo' ? 2 : 1, w.level === 'gogo');
   if (!inner.length) return;
   const [x, y] = pos(p);
   if (w.level === 'gogo') {
     // casas presas viram pontos; o laço em volta (8 vizinhos) apaga
     const set = new Set(inner), wall = [];
     for (let i = 0; i < CELLS; i++) {
-      if (w.tiles[i] !== p.slot) continue;
+      if (w.tiles[i] !== p.ink) continue;
       const c = i % N, r = (i / N) | 0; let near = false;
       for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(c + dx, r + dy) && set.has(idx(c + dx, r + dy))) { near = true; break; }
       if (near) wall.push(i);
     }
     for (const i of inner) w.tiles[i] = -1;
     for (const i of wall) w.tiles[i] = -1;
-    p.sc += inner.length;
-    note(p, 'LAÇO! +' + inner.length);
-    w.fx.push({ k: 'loop', s: p.slot, n: inner.length, x: r2(x), y: r2(y), tl: inner, wl: wall });
+    const n = inner.length * times(w);
+    p.sc += n; stat(w, p.slot, 'laco', inner.length);
+    note(p, 'LAÇO! +' + n);
+    w.fx.push({ k: 'loop', s: p.slot, n, x: r2(x), y: r2(y), tl: inner, wl: wall });
   } else {
-    for (const i of inner) w.tiles[i] = p.slot;
+    for (const i of inner) w.tiles[i] = p.ink;
+    stat(w, p.slot, 'laco', inner.length); stat(w, p.slot, 'casas', inner.length);
     note(p, 'LAÇO! +' + inner.length + ' CASAS');
     w.fx.push({ k: 'fill', s: p.slot, n: inner.length, x: r2(x), y: r2(y), tl: inner });
   }
 }
 function bank(w, p) {
   const tl = [];
-  for (let i = 0; i < CELLS; i++) if (w.tiles[i] === p.slot) { tl.push(i); w.tiles[i] = -1; }
-  p.sc += tl.length;
-  note(p, tl.length ? '+' + tl.length + ' PONTOS!' : 'CAIXA VAZIA');
-  w.fx.push({ k: 'bank', s: p.slot, n: tl.length, x: w.crate.c + 0.5, y: w.crate.r + 0.5, tl });
+  for (let i = 0; i < CELLS; i++) if (w.tiles[i] === p.ink) { tl.push(i); w.tiles[i] = -1; }
+  const n = tl.length * times(w);
+  p.sc += n;
+  note(p, n ? '+' + n + (n === 1 ? ' PONTO!' : ' PONTOS!') : 'CAIXA VAZIA');
+  w.fx.push({ k: 'bank', s: p.slot, n, x2: w.gold ? 1 : 0, x: w.crate.c + 0.5, y: w.crate.r + 0.5, tl });
   w.crate = null; w.crateT = CRATE_AGAIN;
 }
 function arrowPaint(w, p, c, r, dirs) {
   let n = 0;
   for (const d of dirs) for (let k = 1; inside(c + DX[d] * k, r + DY[d] * k); k++) if (paint(w, p, idx(c + DX[d] * k, r + DY[d] * k))) n++;
   return n;
+}
+
+// balde: respinga tinta nas 8 casas em volta
+function splash(w, p) {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(p.c + dx, p.r + dy)) paint(w, p, idx(p.c + dx, p.r + dy));
+}
+// raio: trava por 1 s todo mundo que não é da sua tinta
+function bolt(w, p) {
+  const v = [];
+  for (const o of players(w)) if (o.ink !== p.ink && stun(w, o)) { o.stun = BOLT_STUN; note(o, 'RAIO!'); const [x, y] = pos(o); v.push([r2(x), r2(y)]); }
+  note(p, 'RAIO NELES!');
+  w.fx.push({ k: 'zap', s: p.slot, x: p.c + 0.5, y: p.r + 0.5, v });
 }
 
 // ---------- pulo ----------
@@ -176,9 +209,9 @@ function land(w, p) {
   // dinamite: pisou, explodiu
   const bomb = w.tnt.find(t => t.c === p.c && t.r === p.r && t.fly <= 0);
   if (bomb) { bomb.t = 0; explodeDue(w); }
-  if (w.level === 'padlock' && w.tiles[i] === p.slot && p.lock <= 0) {
+  if (w.level === 'padlock' && w.tiles[i] === p.ink && !locked(w, p.ink)) {
     const tl = [];
-    for (let j = 0; j < CELLS; j++) if (w.tiles[j] === p.slot) { tl.push(j); w.tiles[j] = -1; }
+    for (let j = 0; j < CELLS; j++) if (w.tiles[j] === p.ink) { tl.push(j); w.tiles[j] = -1; }
     p.hit++; note(p, 'PERDEU TUDO!');
     w.fx.push({ k: 'wipe', s: p.slot, n: tl.length, x: p.c + 0.5, y: p.r + 0.5, tl });
   } else paint(w, p, i);
@@ -189,6 +222,8 @@ function land(w, p) {
     if (t.k === 'boots') { p.boots = BOOTS; note(p, 'BOTAS!'); }
     else if (t.k === 'missile') p.mis = true;
     else if (t.k === 'lock') { p.lock = LOCK; note(p, 'CADEADO!'); }
+    else if (t.k === 'bucket') { splash(w, p); note(p, 'BALDE DE TINTA!'); }
+    else if (t.k === 'bolt') bolt(w, p);
     else if (t.k === 'arrow') arrowPaint(w, p, p.c, p.r, [t.d]);
     else if (t.k === 'arrow4') arrowPaint(w, p, p.c, p.r, [0, 1, 2, 3]);
     w.fx.push({ k: 'pick', s: p.slot, it: t.k, d: t.d, x: p.c + 0.5, y: p.r + 0.5 });
@@ -201,9 +236,9 @@ function land(w, p) {
 function fire(w, owner, c, r, d) {
   w.missiles.push({ id: w.seq++, o: owner, x: c + 0.5, y: r + 0.5, d, life: N + 1 });
 }
-function stun(w, p, by) {
+function stun(w, p) {
   if (p.stun > 0) return false;
-  p.stun = STUN; p.hit++; note(p, 'TONTO!');
+  p.stun = STUN; p.hit++; stat(w, p.slot, 'tonto', 1); note(p, 'TONTO!');
   return true;
 }
 function stepMissiles(w, dt) {
@@ -212,15 +247,16 @@ function stepMissiles(w, dt) {
     m.x += DX[m.d] * v; m.y += DY[m.d] * v; m.life -= v;
     let gone = m.life <= 0 || m.x < 0 || m.y < 0 || m.x > N || m.y > N;
     if (!gone) for (const p of players(w)) {
-      if (p.slot === m.o) continue;
+      if (m.o >= 0 && w.p[m.o] && p.ink === w.p[m.o].ink) continue;      // não acerta quem atirou nem a dupla
       const [x, y] = pos(p);
       if (Math.abs(x - m.x) < 0.5 && Math.abs(y - m.y) < 0.5) {
         gone = true;
-        const fresh = stun(w, p, m.o);
+        const fresh = stun(w, p);
+        if (fresh && m.o >= 0) stat(w, m.o, 'tiro', 1);
         let steal = 0;
         // Pogo Padlock: quem atira leva todas as casas da vítima (mesmo com cadeado)
-        if (w.level === 'padlock' && m.o >= 0 && w.p[m.o]) for (let i = 0; i < CELLS; i++) if (w.tiles[i] === p.slot) { w.tiles[i] = m.o; steal++; }
-        if (steal) note(w.p[m.o], 'ROUBOU ' + steal + ' CASAS!');
+        if (w.level === 'padlock' && m.o >= 0 && w.p[m.o]) for (let i = 0; i < CELLS; i++) if (w.tiles[i] === p.ink) { w.tiles[i] = w.p[m.o].ink; steal++; }
+        if (steal) { note(w.p[m.o], 'ROUBOU ' + steal + (steal === 1 ? ' CASA!' : ' CASAS!')); stat(w, m.o, 'roubo', steal); }
         if (fresh || steal) w.fx.push({ k: 'hit', s: p.slot, by: m.o, x: r2(x), y: r2(y), steal });
         break;
       }
@@ -242,7 +278,7 @@ function explodeDue(w) {
       }
       for (const p of players(w)) {
         const [x, y] = pos(p);
-        if (Math.abs(Math.floor(x) - t.c) <= 1 && Math.abs(Math.floor(y) - t.r) <= 1) stun(w, p, -1);
+        if (Math.abs(Math.floor(x) - t.c) <= 1 && Math.abs(Math.floor(y) - t.r) <= 1) stun(w, p);
       }
       w.fx.push({ k: 'boom', x: t.c + 0.5, y: t.r + 0.5 });
     }
@@ -270,10 +306,10 @@ function spawnItem(w, kind) {
   w.items.push(it);
 }
 const ITEM_KINDS = {
-  painter: ['boots', 'missile', 'arrow', 'arrow'],
-  gogo: ['boots', 'missile', 'arrow', 'arrow4'],
-  loco: ['boots', 'missile', 'arrow', 'arrow4'],
-  padlock: ['boots', 'missile', 'lock', 'lock'],
+  painter: ['boots', 'missile', 'arrow', 'arrow', 'bucket', 'bolt'],
+  gogo: ['boots', 'missile', 'arrow', 'arrow4', 'bolt'],
+  loco: ['boots', 'missile', 'arrow', 'arrow4', 'bucket'],
+  padlock: ['boots', 'missile', 'missile', 'lock', 'lock', 'bolt'],
 };
 function stepNpc(w, dt) {
   const n = w.npc; if (!n) return;
@@ -312,6 +348,7 @@ function step(w, inputs, dt) {
   w.time += dt;
   if (w.result) return;
   w.clock = Math.max(0, w.clock - dt);
+  if (!w.gold && w.clock <= GOLD) { w.gold = true; w.fx.push({ k: 'gold' }); }
   for (const p of players(w)) {
     const inp = inputs[p.slot] || {};
     if (p.stun > 0) p.stun = Math.max(0, p.stun - dt);
@@ -342,15 +379,16 @@ function step(w, inputs, dt) {
   // itens
   for (let k = w.items.length - 1; k >= 0; k--) if ((w.items[k].ttl -= dt) <= 0) w.items.splice(k, 1);
   if ((w.itemT -= dt) <= 0) {
-    w.itemT = 4.5 + Math.random() * 2.5;
-    if (w.items.length < 2) { const kinds = ITEM_KINDS[w.level]; spawnItem(w, kinds[(Math.random() * kinds.length) | 0]); }
+    w.itemT = (w.gold ? 2.5 : 3.8) + Math.random() * 2.2;
+    if (w.items.length < 3) { const kinds = ITEM_KINDS[w.level]; spawnItem(w, kinds[(Math.random() * kinds.length) | 0]); }
   }
   if (w.clock <= 0) finish(w);
 }
 function finish(w) {
-  const list = players(w), top = Math.max.apply(null, list.map(p => p.sc));
-  const order = list.slice().sort((a, b) => b.sc - a.sc).map(p => p.slot);
-  w.result = { winners: top > 0 ? list.filter(p => p.sc === top).map(p => p.slot) : [], order };
+  // em dupla vale a soma dos dois
+  const list = players(w), top = Math.max.apply(null, list.map(p => score(w, p)));
+  const order = list.slice().sort((a, b) => score(w, b) - score(w, a) || a.ink - b.ink || b.sc - a.sc).map(p => p.slot);
+  w.result = { winners: top > 0 ? list.filter(p => score(w, p) === top).map(p => p.slot) : [], order };
   w.fx.push({ k: 'end' });
 }
 
@@ -375,7 +413,7 @@ function planLoop(w, p, skill) {
   for (let h = 2; h <= 3; h++) for (let wd = 2; wd <= 3; wd++) for (let r = 0; r + h <= N; r++) for (let c = 0; c + wd <= N; c++) {
     let bad = false; const inner = [];
     for (let y = r; y < r + h && !bad; y++) for (let x = c; x < c + wd; x++) {
-      const i = idx(x, y); if (w.tiles[i] === p.slot) { bad = true; break; }
+      const i = idx(x, y); if (w.tiles[i] === p.ink) { bad = true; break; }
       if (players(w).some(o => (o.c === x && o.r === y))) { bad = true; break; }
       inner.push(i);
     }
@@ -386,7 +424,7 @@ function planLoop(w, p, skill) {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, ny = y + dy; if ((!dx && !dy) || !inside(nx, ny)) continue;
         const j = idx(nx, ny); if (set.has(j) || wall.includes(j)) continue;
-        wall.push(j); if (w.tiles[j] !== p.slot) { need++; near = Math.min(near, Math.abs(nx - p.c) + Math.abs(ny - p.r)); }
+        wall.push(j); if (w.tiles[j] !== p.ink) { need++; near = Math.min(near, Math.abs(nx - p.c) + Math.abs(ny - p.r)); }
       }
     }
     const v = inner.length / (need + near * 0.5 + 1);
@@ -401,7 +439,7 @@ function lineTarget(w, p) {
   // alguém na mesma linha ou coluna, perto o bastante? devolve a direção
   let best = -1, bd = 99;
   for (const o of players(w)) {
-    if (o.slot === p.slot || o.stun > 0) continue;
+    if (o.ink === p.ink || o.stun > 0) continue;
     const [x, y] = pos(o), oc = Math.floor(x), or = Math.floor(y);
     let d = -1, k = 99;
     if (or === p.r && oc !== p.c) { d = oc > p.c ? 0 : 2; k = Math.abs(oc - p.c); }
@@ -439,18 +477,26 @@ function think(w, p, skill) {
     block[idx(t.c, t.r)] = true;
     if (skill > 0 && t.t < 1.3) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(t.c + dx, t.r + dy)) block[idx(t.c + dx, t.r + dy)] = true;
   }
-  const lockedOwn = w.level === 'padlock' && p.lock <= 0;
-  if (lockedOwn) for (let i = 0; i < CELLS; i++) if (w.tiles[i] === p.slot) block[i] = true;
+  const lockedOwn = w.level === 'padlock' && !locked(w, p.ink);
+  if (lockedOwn) for (let i = 0; i < CELLS; i++) if (w.tiles[i] === p.ink) block[i] = true;
   let inner = null;
   if (w.level === 'gogo') {
     const pl = p.ai.plan;
     if (pl) pl.t -= 0.2;
-    if (!pl || pl.t <= 0 || pl.inner.some(i => w.tiles[i] === p.slot) || pl.wall.every(i => w.tiles[i] === p.slot)) p.ai.plan = planLoop(w, p, skill);
+    if (!pl || pl.t <= 0 || pl.inner.some(i => w.tiles[i] === p.ink) || pl.wall.every(i => w.tiles[i] === p.ink)) p.ai.plan = planLoop(w, p, skill);
     if (p.ai.plan) { inner = new Set(p.ai.plan.inner); for (const i of inner) if (i !== idx(p.c, p.r)) block[i] = true; }
+  }
+  // míssil vindo na minha fila: sai de lado (a fácil não percebe)
+  if (skill > 0) for (const m of w.missiles) {
+    if (m.o >= 0 && w.p[m.o] && w.p[m.o].ink === p.ink) continue;
+    const mc = Math.floor(m.x), mr = Math.floor(m.y), ahead = (p.c - mc) * DX[m.d] + (p.r - mr) * DY[m.d];
+    if (ahead <= 0 || ahead > 5 || (DX[m.d] ? mr !== p.r : mc !== p.c)) continue;
+    const side = [0, 1, 2, 3].filter(d => (d % 2) !== (m.d % 2) && inside(p.c + DX[d], p.r + DY[d]) && !block[idx(p.c + DX[d], p.r + DY[d])]);
+    if (side.length) return side[(Math.random() * side.length) | 0];
   }
   block[idx(p.c, p.r)] = false;
   const { dist, first } = bfs(w, p, block);
-  const mine = ownCount(w, p.slot);
+  const mine = ownCount(w, p.ink);
   const noise = skill === 0 ? 0.6 : skill === 1 ? 0.25 : 0.08;
   let best = -1, bestV = 0;
   for (let i = 0; i < CELLS; i++) {
@@ -458,34 +504,38 @@ function think(w, p, skill) {
     const c = i % N, r = (i / N) | 0, t = w.tiles[i];
     let v = 0;
     if (w.level === 'gogo') {
-      if (p.ai.plan && p.ai.plan.wall.includes(i) && t !== p.slot) v = 3;
-      else if (t >= 0 && t !== p.slot) {
+      if (p.ai.plan && p.ai.plan.wall.includes(i) && t !== p.ink) v = 3;
+      else if (t >= 0 && t !== p.ink) {
         // casa de outro no meio de um contorno: quebrar o laço dele
         let same = 0;
         for (let k = 0; k < 4; k++) { const nc = c + DX[k], nr = r + DY[k]; if (inside(nc, nr) && w.tiles[idx(nc, nr)] === t) same++; }
         v = same >= 2 ? [0.6, 3, 2.8][skill] : 0.4;
-      } else if (t !== p.slot) v = 0.15;
+      } else if (t !== p.ink) v = 0.15;
     } else {
-      if (t === -1) v = 1; else if (t !== p.slot) v = (w.p[t] && w.p[t].lock > 0) ? 0 : 1.25;
+      if (t === -1) v = 1; else if (t !== p.ink) v = locked(w, t) ? 0 : 1.25;
       // pintar em bloco: vizinhos que ainda não são seus
-      if (v > 0) for (let k = 0; k < 4; k++) { const nc = c + DX[k], nr = r + DY[k]; if (inside(nc, nr) && w.tiles[idx(nc, nr)] !== p.slot) v += 0.12; }
+      if (v > 0) for (let k = 0; k < 4; k++) { const nc = c + DX[k], nr = r + DY[k]; if (inside(nc, nr) && w.tiles[idx(nc, nr)] !== p.ink) v += 0.12; }
     }
     if (w.crate && w.crate.c === c && w.crate.r === r) {
       const need = w.clock < 12 ? 1 : [11, 8, 6][skill];
       if (mine >= need) {
-        v = mine * 1.4 + 4;
+        v = mine * 1.4 * times(w) + 4;
         // alguém chega antes? então vale menos
         for (const o of players(w)) if (o.slot !== p.slot && Math.abs(o.c - c) + Math.abs(o.r - r) < d - 1) { v *= 0.45; break; }
       } else v = Math.max(v, 0.5);
+      // a difícil também corre para estragar o depósito de quem está cheio de casas
+      if (skill === 2) for (const o of players(w)) if (o.ink !== p.ink && ownCount(w, o.ink) >= 12 && Math.abs(o.c - c) + Math.abs(o.r - r) >= d) { v += 5; break; }
     }
     const it = w.items.find(x => x.c === c && x.r === r);
     if (it) {
       if (it.k === 'boots') v += p.boots > 0 ? 0.5 : 3;
       else if (it.k === 'missile') v += p.mis ? 0.3 : 3.5;
       else if (it.k === 'lock') v += p.lock > 0 ? 0.5 : 3 + mine * 0.25;
+      else if (it.k === 'bolt') v += 3.5;
+      else if (it.k === 'bucket') { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inside(c + dx, r + dy) && w.tiles[idx(c + dx, r + dy)] !== p.ink) v += 0.7; }
       else {
         const dirs = it.k === 'arrow4' ? [0, 1, 2, 3] : [it.d]; let n = 0;
-        for (const dd of dirs) for (let k = 1; inside(c + DX[dd] * k, r + DY[dd] * k); k++) if (w.tiles[idx(c + DX[dd] * k, r + DY[dd] * k)] !== p.slot) n++;
+        for (const dd of dirs) for (let k = 1; inside(c + DX[dd] * k, r + DY[dd] * k); k++) if (w.tiles[idx(c + DX[dd] * k, r + DY[dd] * k)] !== p.ink) n++;
         v += n * (w.level === 'gogo' ? 0.35 : 0.8);
       }
     }
@@ -517,11 +567,11 @@ function snapshot(w) {
     npc = { id: 'npc', x: r2(a[0] + 0.5 + (b[0] - a[0]) * k), y: r2(a[1] + 0.5 + (b[1] - a[1]) * k), z: r2(Math.sin(Math.PI * k) * 0.7), dir: r2(b[0] > a[0] ? 0 : b[0] < a[0] ? Math.PI : b[1] > a[1] ? Math.PI / 2 : -Math.PI / 2), aim: w.clock < 30 ? 1 : 0 };
   }
   return {
-    lv: w.level, clock: r2(w.clock), g,
+    lv: w.level, clock: r2(w.clock), g, x2: w.gold ? 1 : 0,
     p: players(w).map(p => {
       const [x, y] = pos(p);
       return { id: p.slot, x: r2(x), y: r2(y), d: p.dir, tx: p.h >= 0 ? p.tc : p.c, ty: p.h >= 0 ? p.tr : p.r, hop: p.h >= 0 && !p.bounce ? 1 : 0,
-        st: p.stun > 0 ? 1 : 0, bt: p.boots > 0 ? 1 : 0, lk: r2(p.lock), ms: p.mis ? 1 : 0, sc: p.sc, n: ownCount(w, p.slot) };
+        st: p.stun > 0 ? 1 : 0, bt: p.boots > 0 ? 1 : 0, lk: r2(p.lock), ms: p.mis ? 1 : 0, sc: p.sc, n: ownCount(w, p.ink) };
     }),
     crate: w.crate ? { x: w.crate.c + 0.5, y: w.crate.r + 0.5 } : null,
     it: w.items.map(t => ({ id: t.id, k: t.k, x: t.c + 0.5, y: t.r + 0.5, d: t.d, ttl: r2(t.ttl) })),
@@ -535,15 +585,15 @@ function snapshot(w) {
 }
 function priv(w, slot) {
   const p = w.p[slot]; if (!p) return {};
-  const own = ownCount(w, slot);
+  const own = ownCount(w, p.ink), pts = score(w, p);
   let msg = '';
   if (p.note) msg = p.note;
   else if (p.stun > 0) msg = 'TONTO!';
   else if (p.mis) msg = 'MÍSSIL! APERTE A';
   else if (p.lock > 0) msg = 'CADEADO ' + Math.ceil(p.lock) + 's';
   else if (p.boots > 0) msg = 'BOTAS ' + Math.ceil(p.boots) + 's';
-  return { status: p.sc + ' PTS' + (w.level === 'gogo' ? '' : ' · ' + own + ' CASAS'), msg, hit: p.hit, off: { a: !p.mis } };
+  return { status: pts + (pts === 1 ? ' PT' : ' PTS') + (w.level === 'gogo' ? '' : ' · ' + own + (own === 1 ? ' CASA' : ' CASAS')) + (w.gold ? ' · x2' : ''), msg, hit: p.hit, off: { a: !p.mis } };
 }
 
-module.exports = { levels, controls, create, step, bot, snapshot, private: priv, makeBot,
-  _t: { N, idx, enclosed, pos, claimed, land, startHop, bank, RING, HOP, HOP_FAST, STUN, ROUND, explodeDue } };
+module.exports = { levels, controls, awards, create, step, bot, snapshot, private: priv, makeBot,
+  _t: { N, idx, enclosed, pos, claimed, land, startHop, bank, RING, HOP, HOP_FAST, STUN, ROUND, GOLD, explodeDue } };

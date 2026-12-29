@@ -238,7 +238,7 @@ test('CPU difícil ganha da fácil na maioria das partidas', () => {
 test('celular: placar, aviso do míssil e botão A apagado sem míssil', () => {
   const w = world('painter');
   let me = Sim.private(w, 0);
-  assert.match(me.status, /0 PTS · 1 CASAS/); assert.equal(me.off.a, true);
+  assert.match(me.status, /0 PTS · 1 CASA$/); assert.equal(me.off.a, true);
   w.p[0].mis = true; me = Sim.private(w, 0);
   assert.equal(me.msg, 'MÍSSIL! APERTE A'); assert.equal(me.off.a, false);
   Sim.makeBot(w, 0); assert.equal(w.p[0].bot, true);
@@ -272,6 +272,65 @@ async function connect(port, hello) {
   return client;
 }
 
+// ---------- duplas, itens novos, ouro e prêmios ----------
+const duoWorld = level => {
+  const w = Sim.create(ents().map(e => ({ ...e, team: e.slot === 0 || e.slot === 2 ? 0 : 1 })), { level, cpuLevel: 1 });
+  w.crateT = Infinity; w.itemT = Infinity; w.npc = null;
+  return w;
+};
+const drop = (w, k, c, r) => w.items.push({ k, c, r, ttl: 9 });
+
+test('duplas: a mesma tinta para os dois, míssil não acerta o parceiro e a soma decide', () => {
+  const w = duoWorld('painter');
+  assert.equal(w.p[2].ink, w.p[0].ink); assert.equal(w.p[1].ink, w.p[3].ink); assert.notEqual(w.p[0].ink, w.p[1].ink);
+  place(w, 2, 4, 4); hop(w, 2, 1, 0);
+  assert.equal(w.tiles[idx(5, 4)], w.p[0].ink, 'o parceiro pinta com a cor da dupla');
+  // míssil da vaga 0 passa pelo parceiro e acerta o rival atrás dele
+  place(w, 0, 0, 2); place(w, 2, 3, 2); place(w, 1, 6, 2); w.p[0].mis = true;
+  const ins = [{ x: 1, y: 0, a: true, ap: true }, idle(), idle(), idle()];
+  Sim.step(w, ins, DT); run(w, 1.2, [idle(), idle(), idle(), idle()]);
+  assert.equal(w.stats[2].tonto || 0, 0, 'parceiro ileso'); assert.equal(w.stats[1].tonto, 1); assert.equal(w.stats[0].tiro, 1);
+  w.p[0].sc = 5; w.p[2].sc = 9; w.p[1].sc = 13; w.p[3].sc = 0; w.clock = 0.01; run(w, 0.1);
+  assert.deepEqual(w.result.winners.slice().sort(), [0, 2], 'soma 14 ganha de 13');
+  assert.deepEqual(w.result.order.slice(0, 2).sort(), [0, 2]);
+});
+
+test('balde pinta as 8 casas em volta; raio trava só os rivais', () => {
+  const w = duoWorld('painter');
+  place(w, 0, 3, 3); drop(w, 'bucket', 4, 3); hop(w, 0, 1, 0);
+  for (let y = 2; y <= 4; y++) for (let x = 3; x <= 5; x++) assert.equal(w.tiles[idx(x, y)], w.p[0].ink, x + ',' + y);
+  drop(w, 'bolt', 5, 3); hop(w, 0, 1, 0);
+  assert.ok(w.p[1].stun > 0 && w.p[3].stun > 0); assert.equal(w.p[2].stun, 0, 'o parceiro não trava'); assert.equal(w.p[0].stun, 0);
+  assert.ok(w.fx.some(f => f.k === 'zap' && f.v.length === 2));
+  run(w, 1.5); assert.equal(w.p[1].stun, 0, 'passa rápido');
+});
+
+test('últimos segundos de ouro: a caixa vale o dobro e a TV fica sabendo', () => {
+  const w = world('painter'), T = Sim._t;
+  const pay = () => { w.tiles.fill(-1); for (let c = 0; c < 5; c++) w.tiles[idx(c, 6)] = 0; const old = w.p[0].sc; w.crate = { c: 4, r: 4 }; T.bank(w, w.p[0]); return w.p[0].sc - old; };
+  assert.equal(pay(), 5); assert.ok(!Sim.snapshot(w).x2);
+  w.clock = T.GOLD + 0.01; run(w, 0.1);
+  assert.equal(w.fx.filter(f => f.k === 'gold').length, 1); assert.ok(Sim.snapshot(w).x2);
+  assert.equal(pay(), 10);
+});
+
+test('prêmios: os números de cada pessoa existem para todos os prêmios', () => {
+  const w = world('painter');
+  place(w, 1, 1, 1); w.tiles[idx(2, 1)] = 0; hop(w, 1, 1, 0);
+  assert.equal(w.stats[1].roubo, 1); assert.ok(w.stats[1].casas >= 1);
+  for (const a of Sim.awards) { assert.match(a.s, /\{n\}/); assert.ok(a.id && a.t.length <= 20); }
+});
+
+test('duplas só de CPUs terminam em todas as arenas, com quadro pequeno', () => {
+  for (const l of Sim.levels) {
+    const w = Sim.create(ents().map(e => ({ ...e, bot: true, team: e.slot < 2 ? 0 : 1 })), { level: l.id, cpuLevel: 2 });
+    let big = 0;
+    for (let i = 0; i < 60 * 100 && !w.result; i++) { Sim.step(w, R.map(s => Sim.bot(w, s, 2, DT)), DT); w.fx.length = 0; if (i % 30 === 0) big = Math.max(big, JSON.stringify(Sim.snapshot(w)).length); }
+    assert.ok(w.result, l.id); assert.ok(big < 3000, l.id + ' ' + big);
+    assert.ok([2, 4].includes(w.result.winners.length), 'dupla inteira, ou empate');
+  }
+});
+
 test('sala: TV + 2 celulares + CPU, contagem, pulos e visão certa de cada um', { timeout: 30000 }, async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'arcade-pogo-'));
   const port = await freePort();
@@ -286,7 +345,7 @@ test('sala: TV + 2 celulares + CPU, contagem, pulos e visão certa de cada um', 
   const b = await add({ t: 'join', room: 'POGO', pid: 'bravo', name: 'Bia', color: 'ciano' });
   a.send({ t: 'play', id: 'pogo' });
   await until(() => a.game && a.game.phase === 'setup');
-  assert.equal(a.game.levels.length, 4); assert.equal(a.game.controls.stick, 'grid');
+  assert.equal(a.game.levels.length, 5, '4 arenas + Sorteio'); assert.equal(a.game.controls.stick, 'grid');
   a.send({ t: 'bash-level', level: 2 });
   await until(() => a.game.level === 2);
   a.send({ t: 'bash-start' });

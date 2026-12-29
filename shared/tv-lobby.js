@@ -21,7 +21,7 @@ window.ARCADE.tvLobby = (() => {
 
   // ---------- ajudantes ----------
   // Cores das categorias (o texto em cima delas é sempre tinta #0f0f14).
-  const CATS = [['desenho', 'Desenho', '#b08cff'], ['palavras', 'Palavras', '#3db4f2'], ['cartas', 'Cartas', '#f0443a'], ['festa', 'Festa', '#ff7ab8'], ['acao', 'Ação', '#35d07f'], ['videogame', 'Videogame', '#ff9a3c']];
+  const CATS = [['desenho', 'Desenho', '#b08cff'], ['palavras', 'Palavras', '#3db4f2'], ['cartas', 'Cartas', '#f0443a'], ['festa', 'Festa', '#ff7ab8'], ['acao', 'Ação', '#35d07f'], ['movimento', 'Movimento', '#c6f135'], ['videogame', 'Videogame', '#ff9a3c']];
   const cat = g => CATS.find(c => c[0] === (g && g.category)) || ['', '', '#ffce1f'];
   const initial = n => (String(n || '').match(/[A-Za-z0-9À-ɏ]/) || ['?'])[0].toUpperCase();   // sem \p{L}: o browser da TV é antigo
   const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;

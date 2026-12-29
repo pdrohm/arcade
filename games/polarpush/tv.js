@@ -7,9 +7,9 @@
   var WATER = { polar: '#2b7bbf', tilt: '#2470b0', melt: '#3191cc', manic: '#245f98' };
   var TOP = { polar: '#f2fbff', tilt: '#e6f6fc', melt: '#e3f5fb', manic: '#eef6f9' };
   var SIDE = { polar: '#7cc8e6', tilt: '#73bfe0', melt: '#86d0ea', manic: '#7ab8d6' };
-  var PCOL = { raio: '#ffce1f', peso: '#3a3a42', inflar: '#f472b6', encolher: '#35d07f', gelo: '#7dd3fc', neve: '#ffffff' };
-  var PNAME = { raio: 'RAIO!', peso: 'PESO!', inflar: 'INFLAR!', encolher: 'ENCOLHER!', gelo: 'CONGELOU!', neve: 'BOLA DE NEVE!' };
-  var HUDN = { raio: 'RAIO', peso: 'PESO', inflar: 'GIGA', encolher: 'MINI', gelo: 'GELO', neve: 'NEVE' };
+  var PCOL = { raio: '#ffce1f', peso: '#3a3a42', inflar: '#f472b6', encolher: '#35d07f', gelo: '#7dd3fc', neve: '#ffffff', giga: '#ffffff', turbo: '#ff8a3d' };
+  var PNAME = { raio: 'RAIO!', peso: 'PESO!', inflar: 'INFLAR!', encolher: 'ENCOLHER!', gelo: 'CONGELOU!', neve: 'BOLA DE NEVE!', giga: 'BOLA GIGANTE!', turbo: 'TURBO!' };
+  var HUDN = { raio: 'RAIO', peso: 'PESO', inflar: 'GRANDE', encolher: 'MINI', gelo: 'GELO', neve: 'NEVE', giga: 'BOLÃO', turbo: 'TURBO' };
 
   // ---------- coisas fixas, sorteadas uma vez ----------
   var seed = 7;
@@ -24,7 +24,7 @@
   for (i = 0; i < 7; i++) { var pa = rnd() * TAU, pr = 1 + rnd() * 4.5; PUDDLES.push({ x: CX + Math.cos(pa) * pr, y: CY + Math.sin(pa) * pr, r: 0.35 + rnd() * 0.5, g: rnd() }); }
 
   // ---------- estado só da TV (efeitos) ----------
-  var V = { sq: [0, 0, 0, 0], ph: [0, 0, 0, 0], sdAt: -9, zapAt: -9, zapFrom: -1, scorch: [], bears: [], items: [], pool: [] };
+  var V = { sq: [0, 0, 0, 0], ph: [0, 0, 0, 0], sdAt: -9, koAt: -9, zapAt: -9, zapFrom: -1, scorch: [], bears: [], stop: {}, seals: [], items: [], pool: [] };
   function item(y, kind, ref, k) {
     var o = V.pool[V.items.length]; if (!o) { o = {}; V.pool.push(o); }
     o.y = y; o.kind = kind; o.ref = ref; o.k = k; V.items.push(o); return o;
@@ -52,6 +52,97 @@
       c.moveTo(X - w, Y); c.quadraticCurveTo(X - w / 2, Y - w * 0.25 * k, X, Y); c.quadraticCurveTo(X + w / 2, Y + w * 0.25 * k, X + w, Y);
     }
     c.stroke(); c.lineCap = 'butt';
+  }
+
+  // ---------- vida em volta: icebergs com pinguins, focas curiosas e uma baleia ----------
+  // posições em fração da tela, longe dos cartões dos cantos, do relógio e do gelo
+  var BERGS = [{ x: 0.075, y: 0.36, r: 0.052, n: 2, p: 0 }, { x: 0.93, y: 0.62, r: 0.048, n: 1, p: 2 }, { x: 0.06, y: 0.7, r: 0.034, n: 0, p: 4 }, { x: 0.945, y: 0.33, r: 0.032, n: 0, p: 1 }];
+  function penguin(K, x, y, h, ph, panic) {
+    var c = K.ctx, w = Math.max(1.5, h * 0.06), flap = panic ? Math.sin(K.time * 24 + ph) * 0.35 : Math.sin(K.time * 2 + ph) * 0.06;
+    y -= panic ? Math.abs(Math.sin(K.time * 9 + ph)) * h * 0.25 : 0;
+    c.fillStyle = '#ff8a3d'; c.fillRect(x - h * 0.2, y - h * 0.06, h * 0.16, h * 0.08); c.fillRect(x + h * 0.04, y - h * 0.06, h * 0.16, h * 0.08);
+    for (var k = -1; k <= 1; k += 2) { c.beginPath(); c.moveTo(x + k * h * 0.22, y - h * 0.6); c.lineTo(x + k * h * (0.4 + flap), y - h * (0.25 + flap)); c.lineTo(x + k * h * 0.22, y - h * 0.3); c.closePath(); fillStroke(c, '#26262e', w); }
+    K.ell(x, y - h * 0.42, h * 0.27, h * 0.42); fillStroke(c, '#26262e', w);
+    c.fillStyle = '#ffffff'; K.ell(x, y - h * 0.33, h * 0.17, h * 0.28); c.fill(); K.ell(x, y - h * 0.66, h * 0.16, h * 0.11); c.fill();
+    c.fillStyle = INK; c.beginPath(); c.arc(x - h * 0.07, y - h * 0.68, h * 0.035, 0, TAU); c.arc(x + h * 0.07, y - h * 0.68, h * 0.035, 0, TAU); c.fill();
+    c.fillStyle = '#ffce1f'; c.beginPath(); c.moveTo(x - h * 0.06, y - h * 0.62); c.lineTo(x + h * 0.06, y - h * 0.62); c.lineTo(x, y - h * 0.53); c.closePath(); c.fill();
+  }
+  function sealHead(K, x, y, r, up) {
+    // cabeça de foca saindo da água (up 0 a 1)
+    var c = K.ctx, w = Math.max(1.5, r * 0.14), yy = y - r * 1.1 * up + r * 0.5;
+    c.save(); c.beginPath(); c.rect(x - r * 2, y - r * 3, r * 4, r * 3 + r * 0.15); c.clip();
+    K.ell(x, yy, r * 0.82, r); fillStroke(c, '#8b95a5', w);
+    c.fillStyle = '#c3cad5'; K.ell(x, yy + r * 0.25, r * 0.5, r * 0.34); c.fill();
+    c.fillStyle = INK; c.beginPath(); c.arc(x - r * 0.32, yy - r * 0.2, r * 0.13, 0, TAU); c.arc(x + r * 0.32, yy - r * 0.2, r * 0.13, 0, TAU); c.fill(); K.ell(x, yy + r * 0.08, r * 0.16, r * 0.11); c.fill();
+    c.restore();
+    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = w; K.ell(x, y + r * 0.1, r * 1.25, r * 0.3); c.stroke();
+  }
+  function life(K, S) {
+    var c = K.ctx, W = K.W, H = K.H, t = K.time, i, k, panic = !!S.sd || K.time - V.koAt < 1.6;
+    for (i = 0; i < BERGS.length; i++) {
+      var b = BERGS[i], r = b.r * W, x = b.x * W, y = b.y * H + Math.sin(t * 0.9 + b.p) * H * 0.006, w = Math.max(2, W * 0.0024);
+      c.fillStyle = 'rgba(255,255,255,0.4)'; K.ell(x, y + r * 0.3, r * 1.12, r * 0.42); c.fill();
+      c.beginPath(); c.moveTo(x - r, y); c.lineTo(x - r * 0.8, y + r * 0.38); c.lineTo(x + r * 0.7, y + r * 0.42); c.lineTo(x + r, y); c.closePath(); fillStroke(c, SIDE[S.lv], w);
+      c.beginPath(); c.moveTo(x - r, y); c.lineTo(x - r * 0.55, y - r * 0.32); c.lineTo(x + r * 0.45, y - r * 0.36); c.lineTo(x + r, y); c.lineTo(x + r * 0.3, y + r * 0.2); c.lineTo(x - r * 0.5, y + r * 0.18); c.closePath(); fillStroke(c, TOP[S.lv], w);
+      if (!b.n) { c.beginPath(); c.moveTo(x - r * 0.45, y - r * 0.05); c.lineTo(x - r * 0.05, y - r * 1.05); c.lineTo(x + r * 0.5, y - r * 0.02); c.closePath(); fillStroke(c, '#ffffff', w); }
+      for (k = 0; k < b.n; k++) penguin(K, x + (b.n > 1 ? (k - 0.5) * r * 0.85 : 0), y + r * 0.02, r * 0.95, k * 2 + b.p, panic);
+    }
+    // foca curiosa: aparece ora de um lado, ora do outro
+    var cyc = t / 7, n = Math.floor(cyc), f = (cyc - n) * 7, up = f < 0.4 ? f / 0.4 : f < 3 ? 1 : f < 3.4 ? (3.4 - f) / 0.4 : 0;
+    if (up > 0) sealHead(K, (n % 2 ? 0.15 : 0.86) * W, (n % 3 ? 0.53 : 0.47) * H, W * 0.017, up);
+  }
+
+  // ---------- gelo fino e bola de neve que rola ----------
+  function thinDraw(K, S, h) {
+    var c = K.ctx, s = K.s, X = K.X(h.x), Y = K.Y(h.y, surf(S, h.x, h.y)), R = h.r * s, i, a;
+    if (!h.h) {
+      // rachando: o círculo vermelho enche e o gelo treme antes de abrir
+      var g = 1 - Math.max(0, Math.min(1, h.k)), blink = (K.time * (5 + g * 9) | 0) % 2;
+      if (g > 0.6) X += Math.sin(K.time * 70) * s * 0.04;
+      c.fillStyle = 'rgba(43,123,191,' + (0.18 + g * 0.35).toFixed(2) + ')'; K.ell(X, Y, R, R * K.tilt); c.fill();
+      c.strokeStyle = blink ? '#f0443a' : '#ffffff'; c.lineWidth = Math.max(3, s * 0.1); K.ell(X, Y, R, R * K.tilt); c.stroke();
+      c.strokeStyle = INK; c.lineWidth = Math.max(2, s * 0.06); c.beginPath();
+      for (i = 0; i < 7; i++) {
+        a = i * TAU / 7 + h.id; var L = R * (0.25 + 0.75 * g);
+        c.moveTo(X, Y); c.lineTo(X + Math.cos(a + 0.25) * L * 0.5, Y + Math.sin(a + 0.25) * L * 0.5 * K.tilt); c.lineTo(X + Math.cos(a) * L, Y + Math.sin(a) * L * K.tilt);
+      }
+      c.stroke(); return;
+    }
+    // buraco: some um pouco no fim, quando congela de novo
+    var end = h.k < 0.7, q = end ? 0.6 + 0.4 * h.k / 0.7 : 1; R *= q;
+    c.fillStyle = SIDE[S.lv]; K.ell(X, Y, R, R * K.tilt); c.fill();
+    c.save(); K.ell(X, Y, R, R * K.tilt); c.clip();
+    c.fillStyle = '#14507f'; K.ell(X, Y + s * 0.22, R, R * K.tilt); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = Math.max(2, s * 0.05); var rp = (K.time * 0.7 + h.id * 0.3) % 1; c.globalAlpha = 1 - rp; K.ell(X, Y + s * 0.22, R * rp, R * rp * K.tilt); c.stroke();
+    c.restore();
+    c.lineWidth = lw(K, 0.08); c.strokeStyle = INK; K.ell(X, Y, R, R * K.tilt); c.stroke();
+  }
+  function lane(K, S) {
+    var b = S.roll; if (!b || !(b.w > 0)) return;
+    // faixa vermelha com setas: por aqui vai passar a bola
+    var c = K.ctx, s = K.s, ux = Math.cos(b.a), uy = Math.sin(b.a), R = S.R, half = 1.05, i;
+    var P = function (l, o) { var x = CX - uy * (b.o + o) + ux * l, y = CY + ux * (b.o + o) + uy * l; return [K.X(x), K.Y(y, 0)]; };
+    c.save(); K.ell(K.X(CX), K.Y(CY, 0), R * s, R * s * K.tilt); c.clip();
+    var A = P(-R, -half), B = P(R, -half), C = P(R, half), D = P(-R, half);
+    c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.lineTo(C[0], C[1]); c.lineTo(D[0], D[1]); c.closePath();
+    c.fillStyle = 'rgba(240,68,58,' + ((K.time * 7 | 0) % 2 ? 0.42 : 0.22) + ')'; c.fill(); c.lineWidth = Math.max(3, s * 0.08); c.strokeStyle = '#f0443a'; c.stroke();
+    c.strokeStyle = '#ffffff'; c.lineWidth = s * 0.2; c.lineCap = c.lineJoin = 'round'; c.beginPath();
+    for (i = -3; i <= 3; i++) {
+      var l = i * 2 + (K.time * 5) % 2, p1 = P(l - 0.4, -0.5), p2 = P(l, 0), p3 = P(l - 0.4, 0.5);
+      c.moveTo(p1[0], p1[1]); c.lineTo(p2[0], p2[1]); c.lineTo(p3[0], p3[1]);
+    }
+    c.stroke(); c.restore();
+  }
+  function snowball(K, x, y, z, r) {
+    var c = K.ctx, s = K.s, X = K.X(x), G = K.Y(y, z), Y = G - r * s * 0.85, R = r * s, i;
+    c.fillStyle = 'rgba(15,15,20,0.28)'; K.ell(X, G, R * 1.05, R * 0.95 * K.tilt); c.fill();
+    c.beginPath(); c.arc(X, Y, R, 0, TAU); fillStroke(c, '#ffffff', lw(K, 0.08));
+    c.save(); c.beginPath(); c.arc(X, Y, R * 0.94, 0, TAU); c.clip();
+    c.fillStyle = '#cfe8f3'; c.beginPath(); c.arc(X + R * 0.35, Y + R * 0.45, R * 0.75, 0, TAU); c.arc(X - R * 0.2, Y - R * 0.2, R * 0.95, 0, TAU, true); c.fill();
+    // torrões que giram com a bola
+    c.fillStyle = '#a9d6ea'; for (i = 0; i < 5; i++) { var a = K.time * 7 + i * TAU / 5; c.beginPath(); c.arc(X + Math.cos(a) * R * 0.55, Y + Math.sin(a) * R * 0.55, R * 0.11, 0, TAU); c.fill(); }
+    c.restore();
+    if (Math.random() < 0.5) K.spawn({ kind: 'dot', x: x + (Math.random() - 0.5) * r, y: y, z: 0.1, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, vz: 2.5, life: 0.4, size: 0.16, color: '#ffffff', g: 8 });
   }
 
   // ---------- gelo redondo ----------
@@ -173,7 +264,8 @@
         if (kind === 'inflar') { c.moveTo(x, y - r * 0.45); c.lineTo(x, y + r * 0.45); }
         c.stroke();
       } else if (kind === 'gelo') { c.fillStyle = '#fff'; c.fillRect(x - r * 0.4, y - r * 0.4, r * 0.35, r * 0.35); }
-      else if (kind === 'neve') { c.fillStyle = '#cfe8f3'; c.beginPath(); c.arc(x + r * 0.2, y + r * 0.2, r * 0.3, 0, TAU); c.fill(); }
+      else if (kind === 'turbo') { c.lineWidth = r * 0.24; c.beginPath(); for (var tk = -1; tk <= 1; tk += 2) { var tx = x + tk * r * 0.22 - r * 0.12; c.moveTo(tx - r * 0.12, y - r * 0.4); c.lineTo(tx + r * 0.25, y); c.lineTo(tx - r * 0.12, y + r * 0.4); } c.stroke(); }
+      else if (kind === 'neve' || kind === 'giga') { c.fillStyle = '#cfe8f3'; c.beginPath(); c.arc(x + r * 0.2, y + r * 0.2, r * 0.3, 0, TAU); c.fill(); }
     }
   }
   // o Peso em cima da cabeça, grande, com os segundos escritos nele (vermelho piscando no fim)
@@ -238,10 +330,37 @@
   }
 
   // ---------- jogador ----------
+  // boia: a foca arremessa quem caiu de volta para o gelo
+  function flyBack(K, S, p) {
+    var c = K.ctx, s = K.s, f = Math.max(0, (p.bk - 0.25) / 0.75);
+    if (p.bk < 0.6) { var o = V.seals[p.id]; if (!o || K.time - o.t > 2) o = V.seals[p.id] = { x: p.x, y: p.y, t: K.time }; sealHead(K, K.X(o.x), K.Y(o.y, -0.2), s * 0.75, Math.min(1, p.bk / 0.18, (0.6 - p.bk) / 0.12)); }
+    if (f <= 0) return;
+    c.fillStyle = 'rgba(15,15,20,0.2)'; K.ell(K.X(p.x), K.Y(p.y, 0), s * 0.6, s * 0.6 * K.tilt); c.fill();
+    var X = K.X(p.x), Y = K.Y(p.y, (p.z || 0) + 0.7), a = f * TAU;
+    c.save(); c.translate(X, Y); c.rotate(a); c.translate(-X, -Y);
+    K.char(p.id, p.x, p.y, (p.z || 0), { r: 0.6, size: 2.3, ring: false }); c.restore();
+    buoy(K, X, Y + s * 0.15, s * 0.62);
+  }
+  function buoy(K, x, y, r) {
+    var c = K.ctx, i, sq = 0.5;
+    for (i = 0; i < 8; i++) { c.beginPath(); c.save(); c.translate(x, y); c.scale(1, sq); c.arc(0, 0, r, i * TAU / 8, (i + 1) * TAU / 8 + 0.02); c.restore(); c.lineWidth = r * 0.42; c.strokeStyle = i % 2 ? '#ffffff' : '#f0443a'; c.stroke(); }
+    c.lineWidth = Math.max(1.5, r * 0.09); c.strokeStyle = INK; K.ell(x, y, r * 1.22, r * 1.22 * sq + r * 0.1); c.stroke(); K.ell(x, y, r * 0.8, r * 0.8 * sq - r * 0.08); c.stroke();
+  }
   // pendurado na borda de trás: o corpo fica atrás do gelo (desenhado antes dele), só a cabeça aparece
-  function backHang(S, p) { return !!p.hg && !p.out && (S.lv === 'tilt' ? (p.y < CY && Math.abs(p.y - CY) >= Math.abs(p.x - CX)) : p.y < CY - 0.3); }
+  function backHang(S, p) { return !!p.hg && !p.out && p.hx === undefined && !p.bk && (S.lv === 'tilt' ? (p.y < CY && Math.abs(p.y - CY) >= Math.abs(p.x - CX)) : p.y < CY - 0.3); }
   function player(K, S, p, under) {
-    var c = K.ctx, s = K.s, slot = p.id, r = p.r || 0.55, z = surf(S, p.x, p.y), color = K.color(slot);
+    var st0 = V.stop[p.id];
+    if (st0) {
+      // parada de impacto: trava um instante no lugar da batida e depois alcança
+      var hk = (K.time - st0.t) / 0.09;
+      if (hk >= 1.8 || hk < 0 || p.out || p.hg || p.bk) delete V.stop[p.id];
+      else {
+        var mix = hk < 1 ? 0 : (hk - 1) / 0.8, q = {}; for (var pk in p) q[pk] = p[pk];
+        q.x = st0.x + (p.x - st0.x) * mix + (hk < 1 ? Math.sin(K.time * 150) * 0.07 : 0); q.y = st0.y + (p.y - st0.y) * mix; p = q;
+      }
+    }
+    if (p.bk && !p.out) { flyBack(K, S, p); return; }
+    var c = K.ctx, s = K.s, slot = p.id, r = p.r || 0.55, z = surf(S, p.x, p.y), color = K.tint(slot);
     var sq = V.sq[slot] || 0, x = p.x, y = p.y, alpha = 1;
     if (p.out) {
       if (p.oa > 1.4) return;
@@ -252,6 +371,7 @@
       // pendurado: só o tronco aparece, as patas agarram a borda, balança de aflição
       var wob = Math.sin(K.time * 26 + slot) * 0.06, dx = x - CX, dy = y - CY, dl = Math.sqrt(dx * dx + dy * dy) || 1, ix = -dx / dl, iy = -dy / dl;
       if (S.lv === 'tilt') { if (Math.abs(dx) > Math.abs(dy)) { ix = dx > 0 ? -1 : 1; iy = 0; } else { ix = 0; iy = dy > 0 ? -1 : 1; } }
+      if (p.hx !== undefined) { dx = x - p.hx; dy = y - p.hy; dl = Math.sqrt(dx * dx + dy * dy) || 1; ix = dx / dl; iy = dy / dl; }
       var back = backHang(S, p);
       if (under || !back) {
         c.fillStyle = 'rgba(255,255,255,0.6)'; K.ell(K.X(x), K.Y(y, z - 0.3), r * s * 1.2, r * s * 0.5); c.fill();
@@ -268,6 +388,7 @@
       if ((K.time * 6 | 0) % 2) K.text('A! A! A!', bx, by - s * 0.35, s * 0.42, '#ffce1f', 'center', INK);
       c.restore(); return;
     }
+    if (p.sf) c.globalAlpha = (K.time * 12 | 0) % 2 ? 0.4 : 1;
     // sombra e anel na cor da pessoa
     c.fillStyle = 'rgba(15,15,20,0.25)'; gell(K, K.X(x), K.Y(y, z), r * 1.15, r * 1.15, 0); c.fill();
     c.lineWidth = Math.max(4, s * 0.15); c.strokeStyle = INK; gell(K, K.X(x), K.Y(y, z), r * 1.2, r * 1.2, 0); c.stroke();
@@ -281,6 +402,7 @@
       }
       c.stroke();
     }
+    if (p.pw === 'turbo' && Math.random() < 0.6) K.spawn({ kind: 'dot', x: x - Math.cos(p.dir) * r, y: y - Math.sin(p.dir) * r, z: z + 0.35, vx: -Math.cos(p.dir) * 3 + (Math.random() - 0.5), vy: -Math.sin(p.dir) * 3 + (Math.random() - 0.5), vz: 1, life: 0.35, size: 0.22, color: Math.random() < 0.5 ? '#ff8a3d' : '#ffce1f', g: 0 });
     if (p.wd) { x += (Math.random() - 0.5) * 0.08; sq = Math.max(sq, 0.22); }
     var rot = p.tu ? Math.sin(K.time * 30) * 0.18 : 0, top = z;
     if (rot) { c.translate(K.X(x), K.Y(y, z)); c.rotate(rot); c.translate(-K.X(x), -K.Y(y, z)); }
@@ -309,7 +431,7 @@
       var bob = Math.sin(K.time * 8) * s * 0.06, warn = p.pt <= 3 && (K.time * 6 | 0) % 2;
       weight(K, K.X(x), headY - s * 0.55 + bob, s * 0.5, p.pt, warn);
     } else if (p.pw) {
-      tag(K, p.pw, p.pw === 'neve' ? 0 : p.pt, K.X(x), headY - s * 0.45, p.pw === 'raio' && p.pt <= 2 && (K.time * 6 | 0) % 2);
+      tag(K, p.pw, p.pw === 'neve' || p.pw === 'giga' ? 0 : p.pt, K.X(x), headY - s * 0.45, p.pw === 'raio' && p.pt <= 2 && (K.time * 6 | 0) % 2);
       if (p.pw === 'raio') { c.strokeStyle = '#ffce1f'; c.lineWidth = Math.max(2, s * 0.06); gell(K, K.X(x), K.Y(y, z), r * (1.45 + Math.sin(K.time * 20) * 0.08), r * 1.45, 0); c.stroke(); }
     } else if (p.bomb) icon(K, 'bomba', K.X(x) + r * s * 0.9, K.Y(y, top + 0.2), s * 0.25);
     c.restore();
@@ -393,6 +515,7 @@
   }
   function shotDraw(K, S, b) {
     var c = K.ctx, s = K.s, z0 = surf(S, b.x, b.y), X = K.X(b.x);
+    if (b.k === 'giga') { snowball(K, b.x, b.y, z0, b.r || 0.6); return; }
     c.fillStyle = 'rgba(15,15,20,0.25)'; K.ell(X, K.Y(b.y, z0), s * 0.3, s * 0.3 * K.tilt); c.fill();
     if (b.k === 'bomb') icon(K, 'bomba', X, K.Y(b.y, z0 + (b.z || 0)), s * 0.36);
     else { c.beginPath(); c.arc(X, K.Y(b.y, z0 + (b.z || 0)), s * 0.28, 0, TAU); fillStroke(c, '#ffffff', lw(K, 0.05)); }
@@ -413,7 +536,7 @@
     var c = K.ctx, s = K.s;
     c.strokeStyle = (K.time * 30 | 0) % 2 ? '#ffce1f' : '#ffffff'; c.lineWidth = Math.max(3, s * 0.12); c.lineJoin = 'round';
     for (var i = 0; i < S.ps.length; i++) {
-      var p = S.ps[i]; if (p.out || p.id === V.zapFrom) continue;
+      var p = S.ps[i]; if (p.out || p.bk || p.id === V.zapFrom || (K.team(p.id) >= 0 && K.team(p.id) === K.team(V.zapFrom))) continue;
       var X = K.X(p.x), Y = K.Y(p.y, surf(S, p.x, p.y)), y0 = Y - s * 6;
       c.beginPath(); c.moveTo(X, y0);
       for (var k = 1; k <= 6; k++) c.lineTo(X + (Math.random() - 0.5) * s * 0.8, y0 + (Y - y0) * k / 6);
@@ -429,9 +552,11 @@
       var c = K.ctx, i, ps = S.ps || [];
       // animação das patas e a amassada das batidas
       for (i = 0; i < ps.length; i++) { V.ph[ps[i].id] = (V.ph[ps[i].id] || 0) + (ps[i].sp || 0) * K.dt * 5; V.sq[ps[i].id] = (V.sq[ps[i].id] || 0) * Math.pow(0.002, K.dt); }
-      water(K, S);
+      water(K, S); life(K, S);
       for (i = 0; i < ps.length; i++) if (backHang(S, ps[i])) player(K, S, ps[i], true);
       if (S.lv === 'tilt') floeSquare(K, S); else floeRound(K, S);
+      for (i = 0; i < (S.thin || []).length; i++) thinDraw(K, S, S.thin[i]);
+      lane(K, S);
       discoShadow(K, S);
       if (S.fish) fish(K, S, S.fish);
       for (i = 0; i < (S.picks || []).length; i++) pickDraw(K, S, S.picks[i]);
@@ -441,11 +566,13 @@
       for (i = 0; i < ps.length; i++) item(ps[i].y + (ps[i].hg ? (ps[i].y < CY ? -0.6 : 0.3) : 0), 'p', ps[i]);
       if (S.walrus) item(S.walrus.y, 'm', S.walrus);
       for (i = 0; i < (S.shots || []).length; i++) item(S.shots[i].y, 's', S.shots[i]);
+      if (S.roll && !(S.roll.w > 0)) item(S.roll.y, 'r', S.roll);
       V.items.sort(byY);
       for (i = 0; i < V.items.length; i++) {
         var it = V.items[i];
         if (it.kind === 'w') wallSeg(K, S, it.ref, it.k);
         else if (it.kind === 'p') player(K, S, it.ref);
+        else if (it.kind === 'r') snowball(K, it.ref.x, it.ref.y, 0, 1.05);
         else if (it.kind === 'm') walrusDraw(K, S, it.ref);
         else shotDraw(K, S, it.ref);
       }
@@ -469,6 +596,7 @@
         K.burst(f.x, f.y, 0.4, '#9be7ff', Math.min(8, 2 + p * 0.5 | 0), 1 + p * 0.2, 0.45, 0.12, 3);
         var k = Math.min(0.4, 0.08 + p * 0.03);
         if (f.a >= 0) V.sq[f.a] = Math.max(V.sq[f.a] || 0, k); if (f.b >= 0) V.sq[f.b] = Math.max(V.sq[f.b] || 0, k);
+        if (p > 9 && S && S.ps) { if (f.a >= 0 && S.ps[f.a]) V.stop[f.a] = { x: S.ps[f.a].x, y: S.ps[f.a].y, t: K.time }; if (f.b >= 0 && S.ps[f.b]) V.stop[f.b] = { x: S.ps[f.b].x, y: S.ps[f.b].y, t: K.time }; }
         if (p > 9) K.ring(f.x, f.y, '#ffffff', 2.2, 0.35);
         if (f.c >= 0) K.float(f.x, f.y, 1.8, 'CONTRA!', '#ffce1f');
         else if (f.dd) K.float(f.x, f.y, 1.8, 'TOING!', '#ffffff');
@@ -484,9 +612,19 @@
         K.sfx(f.k === 'sink' ? 'out' : 'splash'); K.shake(7);
         K.burst(f.x, f.y, 0, '#ffffff', 16, 2.4, 0.8, 0.2, 8); K.burst(f.x, f.y, 0, '#7dd3fc', 10, 2, 0.8, 0.18, 7);
         K.ring(f.x, f.y, '#ffffff', 1.8, 0.6); K.ring(f.x, f.y, '#bfe9fb', 2.8, 0.9);
-        K.float(f.x, f.y, 1.4, f.k === 'sink' ? 'AFUNDOU!' : 'TCHIBUM!', '#ffffff');
+        K.float(f.x, f.y, 1.4, f.k === 'sink' ? 'AFUNDOU!' : f.b ? 'BOIA!' : 'TCHIBUM!', f.b ? '#ffce1f' : '#ffffff'); V.koAt = K.time;
       } else if (f.k === 'blast') { K.sfx('out'); K.float(f.x, f.y, 1.4, 'FORA!', '#f0443a'); }
       else if (f.k === 'power') { K.sfx('power'); K.float(f.x, f.y, 2.4, PNAME[f.pw] || '', PCOL[f.pw] === '#3a3a42' ? '#ffffff' : PCOL[f.pw]); }
+      else if (f.k === 'ko') {
+        var kp = S && S.ps && S.ps[f.s]; if (!kp) return;
+        K.sfx('score'); K.float(kp.x, kp.y, 2.7, f.n > 2 ? 'TRIPLO!' : f.n > 1 ? 'DUPLO!' : 'DERRUBOU!', K.tint(f.s)); K.ring(kp.x, kp.y, K.tint(f.s), 1.8, 0.4);
+      } else if (f.k === 'land') { K.sfx('bump'); K.ring(f.x, f.y, '#ffffff', 1.6, 0.35); K.burst(f.x, f.y, 0.1, '#ffffff', 10, 2.5, 0.4, 0.16, 3); }
+      else if (f.k === 'rollwarn') { K.sfx('count'); K.shake(4); }
+      else if (f.k === 'roll') { K.sfx('boom'); K.shake(10); }
+      else if (f.k === 'thin') { K.sfx('pop'); K.burst(f.x, f.y, 0.1, '#dff4fb', 6, 1.5, 0.4, 0.14, 3); }
+      else if (f.k === 'hole') { K.sfx('splash'); K.shake(6); K.burst(f.x, f.y, 0.1, '#dff4fb', 14, 3, 0.6, 0.22, 6); K.burst(f.x, f.y, 0, '#7dd3fc', 8, 2, 0.6, 0.18, 6); }
+      else if (f.k === 'freeze') { K.sfx('pop'); K.ring(f.x, f.y, '#ffffff', 1.2, 0.4); }
+      else if (f.k === 'save') { K.sfx('power'); K.float(f.x, f.y, 2, 'SALVO!', '#35d07f'); }
       else if (f.k === 'pwend') K.sfx('pop');
       else if (f.k === 'aim') K.sfx('pick');
       else if (f.k === 'zap') { K.sfx('zap'); K.shake(10); V.zapAt = K.time; V.zapFrom = s; }
@@ -507,13 +645,14 @@
         K.sfx('hit'); K.float(f.x, f.y, 2, 'SEM URSO!', '#ffffff');
         var d = f.d || 0; V.bears.push({ x: f.x, y: f.y, z: 0.3, vx: Math.cos(d) * 4, vy: Math.sin(d) * 4, vz: 7, t: 0 });
       } else if (f.k === 'sd') { K.sfx('goal'); V.sdAt = K.time; K.shake(8); }
-      else if (f.k === 'end') { V.scorch.length = 0; }
+      else if (f.k === 'end') { V.scorch.length = 0; V.stop = {}; V.seals.length = 0; }
     },
     hud: function (slot, S) {
       var p = S.ps && S.ps[slot]; if (!p) return {};
       if (p.out) return { text: 'FORA', out: true };
+      if (p.bk) return { text: 'BOIA!' };
       if (p.hg) return { text: 'BORDA!' };
-      if (p.pw) return { text: HUDN[p.pw] + (p.pw === 'neve' ? '' : ' ' + p.pt) };
+      if (p.pw) return { text: HUDN[p.pw] + (p.pw === 'neve' || p.pw === 'giga' ? '' : ' ' + p.pt) };
       if (!p.bear) return { text: 'A PÉ' };
       if (p.bomb) return { text: 'BOMBA' };
       return { bar: p.m };

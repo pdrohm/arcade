@@ -56,7 +56,7 @@
   const btnQR = texto => temQR() ? `<button class="btn ghost" data-a="qr">${texto}</button>` : '';
 
   // Categorias dos jogos (meta.category). A cor da categoria é a cor do jogo na casca toda.
-  const CATS = [['desenho', 'Desenho', '#b08cff'], ['palavras', 'Palavras', '#3db4f2'], ['cartas', 'Cartas', '#f0443a'], ['festa', 'Festa', '#ff7ab8'], ['acao', 'Ação', '#35d07f'], ['videogame', 'Videogame', '#ff9a3c']];
+  const CATS = [['desenho', 'Desenho', '#b08cff'], ['palavras', 'Palavras', '#3db4f2'], ['cartas', 'Cartas', '#f0443a'], ['festa', 'Festa', '#ff7ab8'], ['acao', 'Ação', '#35d07f'], ['movimento', 'Movimento', '#c6f135'], ['videogame', 'Videogame', '#ff9a3c']];
   const catOf = g => CATS.find(k => k[0] === g.category) || CATS[4];
   const pad2 = n => (n < 10 ? '0' : '') + n;
   const minOf = g => g.minPlayers || 2, maxOf = g => g.maxPlayers || 8;

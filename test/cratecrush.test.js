@@ -335,6 +335,88 @@ test('CPU difícil ganha da fácil; CPU anda e não trava', () => {
   assert.ok(typeof inp.x === 'number' && typeof inp.ap === 'boolean');
 });
 
+// ---------- duplas, prêmios e caixas novas ----------
+const duo = (level, seed = 7) => {
+  const w = Sim.create(ents(4).map((e, i) => Object.assign(e, { team: i % 2 })), { level, seed });
+  w.crates = []; w.spawnT = 1e9; if (w.penguin) w.penguin.t = 1e9; return w;
+};
+
+test('duplas: sem dano no parceiro, rival leva, e a dupla que sobra ganha junta', () => {
+  const w = duo('jungle'); put(w, 0, 3, 6); put(w, 2, 5, 6); put(w, 1, 5, 2); put(w, 3, 12, 10);
+  const c = crate(w, 'w', 3, 6); w.players[0].hold = c.id; c.st = 'h';
+  Sim._.throwCrate(w, w.players[0], 1, 0, 1); run(w, 0.5);
+  assert.equal(w.players[2].hp, HP, 'parceiro não perde vida');
+  Sim._.explode(w, crate(w, 't', 5, 4), w.players[0]);
+  assert.equal(w.players[2].hp, HP); assert.ok(w.players[1].hp < HP, 'rival perde');
+  w.players[0].hp = 1; Sim._.hurt(w, w.players[0], 50, 0, 0, 1, 'tnt', 1); run(w, DT); assert.ok(!w.result && w.players[0].out);
+  for (const s of [1, 3]) Sim._.hurt(w, w.players[s], 500, 0, 0, 1, 'tnt', 2);
+  run(w, DT);
+  assert.deepEqual(w.result.winners.slice().sort(), [0, 2]);
+  assert.equal(w.result.order.length, 4); assert.deepEqual(w.result.order.slice(0, 2).sort(), [0, 2]);
+});
+
+test('duplas: no fim do tempo vale a soma da vida da dupla', () => {
+  const w = duo('jungle'); [90, 60, 20, 60].forEach((hp, i) => { put(w, i, 3 + i * 3, 6); w.players[i].hp = hp; });
+  w.clock = DT / 2; run(w, DT * 2);
+  assert.deepEqual(w.result.winners.slice().sort(), [1, 3]); assert.deepEqual(w.result.order.slice(0, 2).sort(), [1, 3]);
+});
+
+test('duplas só de CPU terminam em cada arena, com retrato pequeno', () => {
+  for (const l of Sim.levels) {
+    const w = Sim.create(ents(4).map((e, i) => Object.assign(e, { bot: true, team: i % 2 })), { level: l.id, seed: 5, cpuLevel: 1 });
+    let n = 0, max = 0;
+    while (!w.result && n < 95 / DT) { Sim.step(w, w.players.map(p => Sim.bot(w, p.slot, 1, DT)), DT); w.fx.length = 0; if (n++ % 30 === 0) max = Math.max(max, JSON.stringify(Sim.snapshot(w)).length); }
+    assert.ok(w.result, l.id); assert.ok(max < 2600, `${l.id} ${max}`);
+  }
+});
+
+test('prêmios e sequência: caixas, bombas, frutas e explodir a si mesmo', () => {
+  assert.ok(Sim.awards.length >= 3 && Sim.awards.length <= 4);
+  const w = world('jungle', 3); put(w, 0, 3, 6); put(w, 1, 8, 6); put(w, 2, 12, 6);
+  for (const a of Sim.awards) { assert.equal(w.stats[0][a.id], 0); assert.ok(a.t && a.s.includes('{n}')); }
+  Sim._.hurt(w, w.players[1], 5, 0, 0, 1, 'throw', 0); Sim._.hurt(w, w.players[2], 5, 0, 0, 1, 'tnt', 0); Sim._.hurt(w, w.players[0], 5, 0, 0, 1, 'tnt', 0);
+  assert.equal(w.stats[0].caixas, 1); assert.equal(w.stats[0].bombas, 1); assert.equal(w.stats[0].auto, 1);
+  assert.equal(fxOf(w, 'combo')[0].n, 2, 'duas seguidas');
+  Sim._.hurt(w, w.players[1], 500, 0, 0, 1, 'throw', 0);
+  assert.equal(fxOf(w, 'ko').length, 1); assert.equal(fxOf(w, 'ko')[0].s, 0);
+});
+
+test('capacete: segura um golpe e quebra', () => {
+  const w = world('jungle'); put(w, 0, 3, 6); const p = put(w, 1, 8, 6);
+  Sim._.smash(w, crate(w, 'c', 8, 6), p); assert.equal(p.helm, 1);
+  assert.equal(Sim.snapshot(w).p.find(q => q.id === 1).he, 1);
+  Sim._.hurt(w, p, 30, 0, 0, 1, 'throw', 0); assert.equal(p.hp, HP); assert.equal(p.helm, 0); assert.equal(fxOf(w, 'clang').length, 1);
+  Sim._.hurt(w, p, 30, 0, 0, 1, 'throw', 0); assert.equal(p.hp, HP - 30);
+});
+
+test('caixa surpresa: os quatro finais existem (turbo, banquete, capacete, TNT)', () => {
+  const seen = {};
+  for (let seed = 1; seed <= 60; seed++) {
+    const w = world('jungle', 2, seed); const p = put(w, 0, 8, 6); put(w, 1, 2, 2);
+    Sim._.smash(w, crate(w, 'm', 8, 6), p);
+    for (const k of ['turbo', 'feast', 'helm', 'trap']) if (fxOf(w, k).length) seen[k] = w;
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['feast', 'helm', 'trap', 'turbo']);
+  assert.ok(seen.turbo.players[0].turbo > 0);
+  const t = seen.trap; assert.ok(t.crates.some(c => c.k === 't' && c.fuse > 1), 'dá tempo de correr');
+});
+
+test('caixa de mola: bate, machuca e volta em vez de quebrar', () => {
+  const w = world('jungle'); const a = put(w, 0, 3, 6); put(w, 1, 6, 6);
+  const c = crate(w, 'b', 3, 6); a.hold = c.id; c.st = 'h';
+  Sim._.throwCrate(w, a, 1, 0, 1); run(w, 0.35);
+  assert.equal(w.players[1].hp, HP - DMG.spring); assert.ok(!c.dead && c.vx < 0, 'voltou');
+  run(w, 8); assert.ok(c.dead || Math.hypot(c.vx, c.vy) < 1, 'não quica para sempre');
+});
+
+test('morte súbita: chove TNT com aviso no chão nos últimos segundos', () => {
+  const w = world('jungle'); put(w, 0, 4, 6); put(w, 1, 12, 6);
+  w.clock = Sim._.SD_T + 0.5; run(w, 0.3); assert.equal(Sim.snapshot(w).sd || 0, 0);
+  run(w, 4);
+  assert.ok(Sim.snapshot(w).sd); const warn = fxOf(w, 'warn').filter(f => f.h); assert.ok(warn.length >= 1);
+  assert.ok(fxOf(w, 'boom').length >= 1, 'explode logo depois de cair');
+});
+
 // ---------- sala de verdade ----------
 async function freePort() {
   const s = net.createServer();
@@ -376,7 +458,7 @@ test('sala: TV + 2 celulares, loading → 3-2-1 → jogando; TV recebe o mundo, 
   const b = await add({ t: 'join', room: 'CRAT', pid: 'bravo', name: 'Bia', color: 'ciano' });
   a.send({ t: 'play', id: 'cratecrush' });
   await until(() => a.game && a.game.phase === 'setup');
-  assert.equal(a.game.levels.length, 4);
+  assert.equal(a.game.levels.length, 5);
   assert.deepEqual(a.game.controls.buttons.map(x => x.label), ['PEGAR', 'PULAR', 'CHUTE']);
   b.send({ t: 'bash-level', level: 3 });            // só o primeiro jogador escolhe
   await new Promise(r => setTimeout(r, 150));

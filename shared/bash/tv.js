@@ -9,10 +9,13 @@
 //   lerp: ['x','y','z'] campos que andam suave; angles: ['dir'] ângulos; snap: 3 (distância que é teleporte)
 //   draw(K, S, G)   desenha a arena; S = estado interpolado; G = visão completa do jogo
 //   fx(K, f, S)     efeito novo (explosão, gol…) chegou
-//   hud(slot, S)    → { text, bar (0–1), out } para o cartão do canto
+//   hud(slot, S, K) → { text, bar (0–1), out } para o cartão do canto
+// Duplas: K.duo diz se vale; K.team(slot) → 0|1|-1; K.tint(slot) = cor da dupla (ou da pessoa, sem duplas).
+// Anúncio: K.shout('OURO!', '#ffce1f', 'pontos em dobro') cruza a arena por 1,7 s (use pouco).
+//   K.char já desenha o anel na cor da dupla. K.fitText encolhe um texto até caber numa largura.
 (function () {
   var A = window.ARCADE, INK = '#0f0f14', PAPER = '#f1f0ea';
-  var DELAY = 0.07;
+  var DELAY = 0.04;   // desenha 40 ms atrás do quadro mais novo: chegam 60 por segundo, sobra folga para o Wi-Fi
 
   // ---------- som (sintetizado; a TV pode não liberar áudio antes de um toque) ----------
   var audio = null;
@@ -57,6 +60,7 @@
     count: function () { tone(440, 0, 0.12, 'square', 0.08); },
     go: function () { tone(880, 0, 0.3, 'square', 0.09); },
     win: function () { tone(523, 0, 0.14, 'square', 0.08); tone(659, 0, 0.14, 'square', 0.08, 0.13); tone(784, 0, 0.14, 'square', 0.08, 0.26); tone(1046, 0, 0.35, 'square', 0.08, 0.39); },
+    tick: function () { tone(980, 0, 0.05, 'square', 0.05); },
     power: function () { tone(400, 1200, 0.25, 'triangle', 0.07); },
   };
   var lastSfx = {};
@@ -110,7 +114,27 @@
   Kit.prototype.Y = function (y, z) { return this.oy + y * this.s * this.tilt - (z || 0) * this.s; };
   Kit.prototype.seat = function (slot) { return this.seats[slot] || { name: '?', color: '#94a3b8' }; };
   Kit.prototype.color = function (slot) { return this.seat(slot).color || '#94a3b8'; };
+  Kit.prototype.team = function (slot) { var t = this.seat(slot).team; return this.duo && t !== undefined && t !== null ? t : -1; };
+  Kit.prototype.tint = function (slot) { var t = this.team(slot); return t < 0 ? this.color(slot) : this.duo[t].color; };
+  Kit.prototype.fitText = function (str, x, y, size, maxW, fill, align, stroke) {
+    var c = this.ctx; c.font = '900 ' + Math.round(size) + 'px Archivo, sans-serif';
+    var w = c.measureText(str).width; if (w > maxW) size = Math.max(8, size * maxW / w);
+    this.text(str, x, y, size, fill, align, stroke);
+  };
   Kit.prototype.sfx = sfx;
+  // anúncio grande atravessando a arena (ouro, bola extra…): fica 1,7 s
+  Kit.prototype.shout = function (text, color, sub) { this.say = { text: text, sub: sub || '', color: color || '#ffce1f', t: 0 }; };
+  Kit.prototype.drawShout = function () {
+    var q = this.say; if (!q) return;
+    q.t += this.dt; if (q.t > 1.7) { this.say = null; return; }
+    var c = this.ctx, W = this.W, H = this.H, k = q.t < 0.18 ? q.t / 0.18 : 1, o = q.t > 1.45 ? (q.t - 1.45) / 0.25 : 0, h = H * (q.sub ? 0.17 : 0.125);
+    c.save(); c.translate(W / 2 + (1 - k) * -W + o * W, H * 0.27); c.rotate(-0.035);
+    c.fillStyle = INK; c.fillRect(-W * 0.29 + 7, -h / 2 + 7, W * 0.58, h);
+    c.fillStyle = q.color; c.fillRect(-W * 0.29, -h / 2, W * 0.58, h); c.lineWidth = 5; c.strokeStyle = INK; c.strokeRect(-W * 0.29, -h / 2, W * 0.58, h);
+    this.fitText(q.text, 0, q.sub ? -h * 0.16 : h * 0.03, H * 0.085, W * 0.54, INK);
+    if (q.sub) this.fitText(q.sub, 0, h * 0.29, H * 0.04, W * 0.54, INK);
+    c.restore();
+  };
   Kit.prototype.shake = function (px) { this.shakeAmt = Math.max(this.shakeAmt, px); };
   Kit.prototype.ell = function (cx, cy, rx, ry) { var c = this.ctx; c.save(); c.translate(cx, cy); c.scale(1, ry / rx); c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.restore(); };
   Kit.prototype.shadow = function (x, y, r, alpha) {
@@ -137,8 +161,14 @@
     var size = (o.size || 2.5) * r * s, sq = o.squash || 0;
     c.save(); if (o.alpha !== undefined) c.globalAlpha = o.alpha;
     if (o.ring !== false) {
-      c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = this.color(slot);
-      this.ell(sx, gy, r * s * 1.05, r * s * 1.05 * this.tilt); c.stroke();
+      if (this.team(slot) >= 0) {   // duplas: anel mais grosso, na cor da dupla, com contorno
+        this.ell(sx, gy, r * s * 1.15, r * s * 1.15 * this.tilt);
+        c.lineWidth = Math.max(5, s * 0.2); c.strokeStyle = INK; c.stroke();
+        c.lineWidth = Math.max(3, s * 0.12); c.strokeStyle = this.tint(slot); c.stroke();
+      } else {
+        c.lineWidth = Math.max(2, s * 0.07); c.strokeStyle = this.color(slot);
+        this.ell(sx, gy, r * s * 1.05, r * s * 1.05 * this.tilt); c.stroke();
+      }
     }
     var w = size * (1 + sq), h = size * (1 - sq);
     c.drawImage(this.faceCanvas(slot), sx - w / 2, sy - h * 0.92, w, h);
@@ -209,11 +239,12 @@
 
   // ---------- desenho geral ----------
   function hudCard(K, slot, G, S, game, x, y, w, h, right) {
-    var c = K.ctx, st = K.seat(slot), info = game.hud ? game.hud(slot, S) || {} : {};
+    var c = K.ctx, st = K.seat(slot), info = game.hud ? game.hud(slot, S, K) || {} : {};
     var out = !!info.out, u = h / 10;
     c.save(); c.globalAlpha = out ? 0.55 : 1;
     c.fillStyle = INK; c.fillRect(x + u * 0.6, y + u * 0.6, w, h);
     c.fillStyle = '#fff'; c.fillRect(x, y, w, h);
+    if (K.team(slot) >= 0) { c.fillStyle = K.tint(slot); c.fillRect(x, y, w, h * 0.36); }
     c.fillStyle = st.color; c.fillRect(right ? x + w - u * 1.3 : x, y, u * 1.3, h);
     c.lineWidth = Math.max(2, u * 0.35); c.strokeStyle = INK; c.strokeRect(x, y, w, h);
     var fx = right ? x + w - u * 1.3 - h * 0.86 : x + u * 1.3 + u * 0.4;
@@ -221,21 +252,21 @@
     // área de texto: nome em cima; troféus e número no meio; barra embaixo
     var ax = right ? x + u * 0.8 : fx + h * 0.84 + u * 0.6, aw = (right ? fx - u * 0.6 : x + w - u * 0.8) - ax;
     // o nome encolhe até caber (e, no limite, é cortado)
-    var name = st.name || '', fs = u * 2.3;
+    var name = (st.name || '').replace(/^CPU /, ''), fs = u * 2.6;
     c.font = '900 ' + Math.round(fs) + 'px Archivo, sans-serif';
-    while (fs > u * 1.5 && c.measureText(name).width > aw) { fs -= u * 0.1; c.font = '900 ' + Math.round(fs) + 'px Archivo, sans-serif'; }
+    while (fs > u * 2.1 && c.measureText(name).width > aw) { fs -= u * 0.1; c.font = '900 ' + Math.round(fs) + 'px Archivo, sans-serif'; }
     while (name.length > 3 && c.measureText(name).width > aw) { name = name.slice(0, -2) + '…'; }
-    K.text(name, right ? ax + aw : ax, y + h * 0.24, fs, INK, right ? 'right' : 'left');
+    K.text(name, right ? ax + aw : ax, y + h * 0.2, fs, INK, right ? 'right' : 'left');
     var pipR = u * 0.7, nt = G.target || 2;
     for (var i = 0; i < nt; i++) {
-      var px = right ? ax + aw - pipR - i * pipR * 2.6 : ax + pipR + i * pipR * 2.6, py = y + h * 0.5;
+      var px = right ? ax + aw - pipR - i * pipR * 2.6 : ax + pipR + i * pipR * 2.6, py = y + h * 0.51;
       c.beginPath(); c.arc(px, py, pipR, 0, Math.PI * 2); c.fillStyle = i < (st.wins || 0) ? '#ffce1f' : '#e4e2d9'; c.fill(); c.lineWidth = Math.max(1.5, u * 0.22); c.strokeStyle = INK; c.stroke();
     }
     var hasBar = info.bar !== undefined;
     if (info.text !== undefined) {
       // números em Archivo: na fonte de pixel o 5 parece um S
-      if (hasBar) K.text(String(info.text), right ? ax : ax + aw, y + h * 0.5, u * 2.2, INK, right ? 'left' : 'right');
-      else K.text(String(info.text), right ? ax + aw : ax, y + h * 0.79, u * 2.9, INK, right ? 'right' : 'left');
+      if (hasBar) K.fitText(String(info.text), right ? ax : ax + aw, y + h * 0.52, u * 2.3, aw - pipR * 2.7 * nt, INK, right ? 'left' : 'right');
+      else K.fitText(String(info.text), right ? ax + aw : ax, y + h * 0.8, u * 3.1, aw, INK, right ? 'right' : 'left');
     }
     if (hasBar) {
       var bx = ax, by = y + h * 0.68, bw = aw, bh = u * 1.7, v = Math.max(0, Math.min(1, info.bar));
@@ -246,15 +277,62 @@
     if (out) { c.globalAlpha = 1; c.strokeStyle = '#f0443a'; c.lineWidth = u * 0.6; c.beginPath(); c.moveTo(x + u, y + u); c.lineTo(x + w - u, y + h - u); c.stroke(); }
     c.restore();
   }
-  function banner(K, title, sub, color, k) {
-    var c = K.ctx, W = K.W, H = K.H, h = H * 0.2, y = H * 0.4 - h / 2, sc = Math.min(1, k * 4);
-    c.save(); c.translate(W / 2, H * 0.4); c.scale(sc, sc); c.translate(-W / 2, -H * 0.4);
-    c.fillStyle = INK; c.fillRect(W * 0.17, y + H * 0.012, W * 0.68, h);
-    c.fillStyle = color || '#ffce1f'; c.fillRect(W * 0.16, y, W * 0.68, h);
-    c.lineWidth = H * 0.006; c.strokeStyle = INK; c.strokeRect(W * 0.16, y, W * 0.68, h);
-    K.text(title, W / 2, y + h * (sub ? 0.4 : 0.52), h * 0.42, INK);
-    if (sub) K.text(sub, W / 2, y + h * 0.78, h * 0.17, INK);
+  // painel com sombra dura (o cartão da casa), centrado em (cx, cy)
+  function panel(K, cx, cy, w, h, color) {
+    var c = K.ctx, d = K.H * 0.012;
+    c.fillStyle = INK; c.fillRect(cx - w / 2 + d, cy - h / 2 + d, w, h);
+    c.fillStyle = color; c.fillRect(cx - w / 2, cy - h / 2, w, h);
+    c.lineWidth = K.H * 0.007; c.strokeStyle = INK; c.strokeRect(cx - w / 2, cy - h / 2, w, h);
+  }
+  function whoText(G, slots) {
+    var names = [];
+    if (G.teams && slots.length) return G.teams[(G.seats[slots[0]] || {}).team || 0].name;
+    for (var i = 0; i < slots.length; i++) names.push((G.seats[slots[i]] || {}).name);
+    return names.join(' e ');
+  }
+  // fim da rodada: faixa no alto (o lance continua à vista), bonecos de quem venceu pulando e confete
+  function banner(K, G, k) {
+    var c = K.ctx, W = K.W, H = K.H, won = G.roundWinners || [], champ = G.champions && G.champions.length, i;
+    var color = won.length ? (G.teams ? K.tint(won[0]) : K.color(won[0])) : '#e4e2d9';
+    var w = W * 0.62, h = H * (champ ? 0.22 : 0.17), cy = H * 0.21 - Math.max(0, 1 - k * 5) * H * 0.4;
+    c.save(); c.translate(W / 2, cy); c.rotate(-0.012); c.translate(-W / 2, -cy);
+    panel(K, W / 2, cy, w, h, color);
+    var n = Math.min(4, won.length), fs = h * 0.92, left = W / 2 - w / 2 + h * 0.12, used = n ? fs * (1 + (n - 1) * 0.62) : 0;
+    for (i = 0; i < n; i++) c.drawImage(K.faceCanvas(won[i]), left + i * fs * 0.62, cy - fs * 0.52 - Math.abs(Math.sin(k * 6 + i)) * h * 0.14, fs, fs);
+    var tx = W / 2 + used / 2, tw = w - used - h * 0.45;
+    K.fitText(won.length ? whoText(G, won).toUpperCase() : 'EMPATE', tx, cy - h * 0.13, h * 0.42, tw, INK);
+    K.fitText(champ ? 'GANHOU O TROFÉU!' : won.length ? 'VENCEU A RODADA ' + G.roundNo : 'NINGUÉM PONTUA NESTA RODADA', tx, cy + h * 0.27, h * (champ ? 0.24 : 0.2), tw, INK);
     c.restore();
+  }
+  // cartão antes da rodada: arena e regra em uma linha; no Sorteio os nomes giram antes de parar
+  function introCard(K, G, k) {
+    var c = K.ctx, W = K.W, H = K.H, lv = G.levels[G.level] || {}, spin = G.mix && k < 0.7, real = G.levels.length - 1;
+    var name = spin ? (G.levels[Math.floor(k * 14) % real] || lv).name : lv.name;
+    var slide = Math.max(0, 1 - k * 6), cx = W / 2 - slide * W, cy = H * 0.46, w = W * 0.7, h = H * 0.36;
+    c.save();
+    panel(K, cx, cy, w, h, spin ? '#f1f0ea' : '#ffce1f');
+    var tag = (G.mix ? 'SORTEIO · ' : '') + 'RODADA ' + (G.roundNo || 1), ts = H * 0.042;
+    c.font = '900 ' + Math.round(ts) + 'px Archivo, sans-serif';
+    var tw = c.measureText(tag).width + ts * 1.2;
+    c.fillStyle = INK; c.fillRect(cx - tw / 2, cy - h / 2 - ts * 0.8, tw, ts * 1.6);
+    K.text(tag, cx, cy - h / 2, ts, '#ffce1f');
+    K.fitText((name || '').toUpperCase(), cx, cy - h * 0.16, H * 0.12, w * 0.92, INK);
+    if (!spin) K.fitText(lv.rule || '', cx, cy + h * 0.17, H * 0.046, w * 0.93, INK);
+    if (G.teams) {
+      for (var t = 0; t < 2; t++) {
+        var sl = G.teams[t].slots, bx = cx + (t ? 1 : -1) * w * 0.24, by = cy + h * 0.5;
+        panel(K, bx, by, w * 0.44, H * 0.075, G.teams[t].color);
+        K.fitText((G.seats[sl[0]] || {}).name + ' + ' + (G.seats[sl[1]] || {}).name, bx, by, H * 0.04, w * 0.41, INK);
+      }
+      K.text('×', cx, cy + h * 0.5, H * 0.07, '#fff', 'center', INK);
+    }
+    c.restore();
+  }
+  var CONFETTI = ['#ffce1f', '#35d07f', '#3db4f2', '#f0443a', '#ff8a3d', '#ff7ac0'];
+  function makeConfetti(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push({ x: Math.random(), y: -Math.random() * 0.7, v: 0.28 + Math.random() * 0.3, w: 0.006 + Math.random() * 0.007, a: Math.random() * 6, c: CONFETTI[i % CONFETTI.length] });
+    return out;
   }
 
   function Renderer(canvas, game) {
@@ -279,9 +357,11 @@
   };
   Renderer.prototype.update = function (G) {
     var prevPhase = this.G ? this.G.phase : '';
-    this.G = G; this.K.seats = G.seats || [];
-    if (G.phase !== prevPhase) { this.phase = G.phase; this.phaseAt = Date.now(); if (G.phase === 'countdown' || G.phase === 'loading') { this.buf = []; this.seen = {}; this.K.clearParts(); } if (G.phase === 'roundEnd') sfx(G.champions && G.champions.length ? 'win' : 'win'); }
-    if (G.phase === 'countdown' && G.countdown !== this.lastCount) { this.lastCount = G.countdown; if (G.countdown > 0) sfx('count'); }
+    this.G = G; this.K.seats = G.seats || []; this.K.duo = G.teams || null;
+    if (G.phase !== prevPhase) { this.phase = G.phase; this.phaseAt = Date.now(); if (G.phase === 'countdown' || G.phase === 'loading') { this.buf = []; this.seen = {}; this.K.clearParts(); this.K.say = null; } if (G.phase === 'roundEnd') { sfx((G.roundWinners || []).length ? 'win' : 'out'); this.confetti = (G.roundWinners || []).length ? makeConfetti(G.champions && G.champions.length ? 90 : 45) : null; } }
+    if (G.phase === 'countdown' && !G.intro && !this.numAt) this.numAt = Date.now();
+    if (G.phase !== 'countdown' || G.intro) { this.numAt = 0; if (G.phase === 'countdown') this.lastCount = -1; }
+    if (G.phase === 'countdown' && !G.intro && G.countdown !== this.lastCount) { this.lastCount = G.countdown; if (G.countdown > 0) sfx('count'); }
     if (G.phase === 'playing' && this.lastCount !== 0) { this.lastCount = 0; sfx('go'); }
     var S = G.world; if (!S) return;
     var last = this.buf[this.buf.length - 1];
@@ -322,35 +402,46 @@
       game.draw(K, S, G);
       K.drawParts();
       c.setTransform(1, 0, 0, 1, 0, 0);
-      var seats = G.seats || [], cw = W * 0.155, ch = H * 0.12, pos = game.hudPos || [[0, 0], [1, 0], [0, 1], [1, 1]];
+      var seats = G.seats || [], cw = W * 0.158, ch = H * 0.135, pos = game.hudPos || [[0, 0], [1, 0], [0, 1], [1, 1]];
       for (var s = 0; s < seats.length; s++) {
         var p = pos[s] || pos[0];
         hudCard(K, s, G, S, game, p[0] ? W - cw - W * 0.012 : W * 0.008, p[1] ? H - ch - H * 0.025 : H * 0.02, cw, ch, !!p[0]);
       }
       if (S.clock !== undefined && S.clock !== null) {
+        // relógio em Archivo (na fonte de pixel o 2 parece 8); nos 10 s finais ele pulsa, bipa e a borda da tela pisca
         var t = Math.max(0, Math.ceil(S.clock)), m = Math.floor(t / 60), ss = t % 60, label = m + ':' + (ss < 10 ? '0' : '') + ss;
-        c.fillStyle = INK; c.fillRect(W / 2 - W * 0.05 + 4, H * 0.012 + 4, W * 0.1, H * 0.07);
-        c.fillStyle = t <= 10 ? '#f0443a' : '#ffce1f'; c.fillRect(W / 2 - W * 0.05, H * 0.012, W * 0.1, H * 0.07);
-        c.lineWidth = 3; c.strokeStyle = INK; c.strokeRect(W / 2 - W * 0.05, H * 0.012, W * 0.1, H * 0.07);
-        K.pix(label, W / 2, H * 0.05, H * 0.05, INK);
+        var hot = t <= 10 && t > 0 && G.phase === 'playing', beat = hot ? 1 - (Math.max(0, t - S.clock)) : 0;
+        if (hot && this.lastTick !== t) { this.lastTick = t; sfx('tick'); }
+        if (!hot) this.lastTick = -1;
+        if (hot) { c.globalAlpha = 0.25 + 0.55 * beat; c.strokeStyle = '#f0443a'; c.lineWidth = H * 0.03; c.strokeRect(0, 0, W, H); c.globalAlpha = 1; }
+        var z = hot ? 1.25 + beat * 0.2 : 1, kw = W * 0.105 * z, kh = H * 0.075 * z;
+        c.fillStyle = INK; c.fillRect(W / 2 - kw / 2 + 4, H * 0.012 + 4, kw, kh);
+        c.fillStyle = t <= 10 ? '#f0443a' : '#ffce1f'; c.fillRect(W / 2 - kw / 2, H * 0.012, kw, kh);
+        c.lineWidth = 3; c.strokeStyle = INK; c.strokeRect(W / 2 - kw / 2, H * 0.012, kw, kh);
+        K.text(hot ? String(t) : label, W / 2, H * 0.012 + kh * 0.54, kh * 0.74, t <= 10 ? '#fff' : INK);
       }
     }
+    if (G.phase === 'playing') K.drawShout(); else K.say = null;
     var k = (now - this.phaseAt) / 1000;
     if (G.phase === 'results' || G.phase === 'setup') { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(15,15,20,0.55)'; c.fillRect(0, 0, W, H); }
-    if (G.phase === 'countdown') {
-      var n = G.countdown || 3;
-      c.save(); var sc = 1 + Math.max(0, 0.4 - k % 1) ;
-      c.translate(W / 2, H * 0.45); c.scale(sc, sc);
-      K.pix(String(n), 0, 0, H * 0.3, '#ffce1f', 'center', INK);
+    if (G.phase === 'countdown' && G.intro) introCard(K, G, k);
+    else if (G.phase === 'countdown') {
+      var n = G.countdown || 3, kn = (now - (this.numAt || now)) / 1000;
+      c.save(); var sc = 1 + Math.max(0, 0.4 - kn % 1);
+      c.translate(W / 2, H * 0.46); c.scale(sc, sc);
+      K.text(String(n), 0, 0, H * 0.34, '#ffce1f', 'center', INK);
       c.restore();
-      if (G.roundNo) K.text('RODADA ' + G.roundNo, W / 2, H * 0.67, H * 0.05, '#fff', 'center', INK);
     } else if (G.phase === 'playing' && k < 0.8) {
       c.save(); c.globalAlpha = Math.max(0, 1 - k / 0.8); K.text('JÁ!', W / 2, H * 0.45, H * 0.25, '#35d07f', 'center', INK); c.restore();
     } else if (G.phase === 'roundEnd') {
-      var wn = G.roundWinners || [], names = [];
-      for (var w = 0; w < wn.length; w++) names.push((G.seats[wn[w]] || {}).name);
-      var champ = G.champions && G.champions.length;
-      banner(K, names.length ? names.join(' e ') : 'EMPATE', champ ? 'GANHOU O TROFÉU!' : (names.length ? 'VENCEU A RODADA ' + G.roundNo : 'NINGUÉM PONTUA NESTA RODADA'), names.length ? (G.seats[wn[0]] || {}).color : '#e4e2d9', k);
+      if (this.confetti) {
+        for (var q = 0; q < this.confetti.length; q++) {
+          var f = this.confetti[q]; f.y += f.v * K.dt; f.a += K.dt * 5;
+          var fw = f.w * W, fh = fw * (0.3 + 0.7 * Math.abs(Math.sin(f.a)));
+          c.fillStyle = f.c; c.fillRect((f.x + Math.sin(f.a * 0.6) * 0.01) * W, f.y * H, fw, fh);
+        }
+      }
+      banner(K, G, k);
     } else if (G.phase === 'loading') {
       K.text('PREPARANDO A ARENA…', W / 2, H / 2, H * 0.06, '#fff', 'center', INK);
     }
@@ -368,26 +459,45 @@
     var btns = '', ctl = G.controls || { buttons: [] };
     btns += '<span class="bt-key stick">✥</span><b>' + (ctl.stick === 'grid' ? 'pular de casa em casa' : ctl.stick === 'axis' ? 'andar no seu gol' : 'andar') + '</b>';
     for (i = 0; i < ctl.buttons.length; i++) btns += '<span class="bt-key k' + ctl.buttons[i].id + '">' + ctl.buttons[i].id.toUpperCase() + '</span><b>' + esc(ctl.buttons[i].label.toLowerCase()) + '</b>';
-    var chips = '';
-    for (i = 0; i < G.roster.length; i++) chips += chip(G.roster[i]);
-    var cpus = G.cpu ? Math.max(0, 4 - G.roster.length) : 0;
-    for (i = 0; i < cpus; i++) chips += '<span class="bt-chip cpu"><b>CPU</b></span>';
+    var chips = '', cells = [], n = G.cpu ? 4 : G.roster.length;
+    for (i = 0; i < n; i++) cells.push(G.roster[i] ? chip(G.roster[i]) : '<span class="bt-chip cpu"><b>CPU</b></span>');
+    if (G.teams) {
+      for (i = 0; i < 2; i++) {
+        var sl = G.teams[i].slots;
+        chips += (i ? '<b class="bt-vs">×</b>' : '') + '<span class="bt-team" style="background:' + G.teams[i].color + '"><b>' + esc(G.teams[i].name) + '</b>' + (cells[sl[0]] || '') + (cells[sl[1]] || '') + '</span>';
+      }
+    } else chips = cells.join('');
     return '<div class="bt-card">' +
       '<div class="bt-logo" style="background-color:' + game.color + '">' + esc(game.title) + '</div>' +
       '<div class="bt-levels">' + list + '</div>' +
       '<div class="bt-level"><h2>' + esc(lv.name) + '</h2><p>' + esc(lv.short) + '</p><ul>' + how + '</ul></div>' +
       '<div class="bt-keys">' + btns + '</div>' +
       '<div class="bt-chips">' + chips + '</div>' +
-      '<div class="bt-hint">' + (G.error ? esc(G.error) : 'Quem ganhar ' + G.target + ' rodada' + (G.target > 1 ? 's' : '') + ' leva o troféu · o primeiro jogador escolhe e começa pelo celular') + '</div>' +
+      '<div class="bt-hint">' + (G.error ? esc(G.error) : (G.target > 1 ? G.target + ' rodadas valem o troféu' : '1 rodada vale o troféu') + ' · o 1º jogador começa pelo celular') + '</div>' +
       '</div>';
   }
   function resultsHtml(game, G) {
-    var seats = G.seats.slice().sort(function (a, b) { return b.wins - a.wins; }), out = '';
-    for (var i = 0; i < seats.length; i++) {
-      var p = seats[i], champ = G.champions.indexOf(p.slot) >= 0;
-      out += '<div class="bt-pod' + (champ ? ' champ' : '') + '" style="background:' + p.color + '">' + (champ ? '<div class="bt-cup">🏆</div>' : '') + face(p.av, p.color, champ ? 150 : 90) + '<b>' + esc(p.name) + '</b><small>' + p.wins + ' rodada' + (p.wins === 1 ? '' : 's') + '</small></div>';
+    var seats = G.seats.slice().sort(function (a, b) { return b.wins - a.wins; }), out = '', prizes = '', i;
+    function rounds(n) { return n ? n + ' rodada' + (n === 1 ? '' : 's') : 'quase lá'; }
+    if (G.teams) {
+      var order = G.seats[G.teams[1].slots[0]].wins > G.seats[G.teams[0].slots[0]].wins ? [1, 0] : [0, 1];
+      for (i = 0; i < 2; i++) {
+        var T = G.teams[order[i]], a = G.seats[T.slots[0]], b = G.seats[T.slots[1]], ok = G.champions.indexOf(a.slot) >= 0;
+        out += '<div class="bt-pod duo' + (ok ? ' champ' : '') + '" style="background:' + T.color + '">' + (ok ? '<div class="bt-cup">🏆</div>' : '') +
+          '<div class="bt-pair">' + face(a.av, a.color, 120) + face(b.av, b.color, 120) + '</div><b>' + esc(T.name) + '</b><em>' + esc(a.name) + ' + ' + esc(b.name) + '</em><small>' + rounds(a.wins) + '</small></div>';
+      }
+    } else {
+      for (i = 0; i < seats.length; i++) {
+        var p = seats[i], champ = G.champions.indexOf(p.slot) >= 0;
+        out += '<div class="bt-pod' + (champ ? ' champ' : '') + '" style="background:' + p.color + '">' + (champ ? '<div class="bt-cup">🏆</div>' : '') + face(p.av, p.color, champ ? 150 : 90) + '<b>' + esc((p.name || '').replace(/^CPU /, '')) + '</b><small>' + rounds(p.wins) + '</small></div>';
+      }
     }
-    return '<div class="bt-results"><div class="bt-logo small" style="background-color:' + game.color + '">' + esc(game.title) + '</div><div class="bt-podium">' + out + '</div><div class="bt-hint">Revanche ou outra arena pelo celular</div></div>';
+    var aw = G.awards || [];
+    for (i = 0; i < aw.length; i++) {
+      var w = G.seats[aw[i].slot] || {};
+      prizes += '<div class="bt-prize"><i style="background:' + w.color + '">' + face(w.av, w.color, 60) + '</i><div><b>' + esc(aw[i].t) + '</b><span>' + esc(w.name || '') + '</span><small>' + esc(aw[i].s) + '</small></div></div>';
+    }
+    return '<div class="bt-results"><div class="bt-logo small" style="background-color:' + game.color + '">' + esc(game.title) + '</div><div class="bt-podium">' + out + '</div>' + (prizes ? '<div class="bt-prizes">' + prizes + '</div>' : '') + '<div class="bt-hint">Revanche ou outra arena pelo celular</div></div>';
   }
 
   function register(id, game) {
@@ -400,7 +510,7 @@
     function stop() { if (renderer) renderer.dispose(); renderer = null; overlayKey = ''; readyId = null; document.body.classList.remove('bash-tv'); }
     function overlay(G) {
       var el = document.getElementById('bash-overlay'); if (!el) return;
-      var key = G.phase === 'setup' ? 'setup:' + JSON.stringify([G.level, G.cpu, G.target, G.roster, G.error]) : G.phase === 'results' ? 'res:' + G.matchId : '';
+      var key = G.phase === 'setup' ? 'setup:' + JSON.stringify([G.level, G.cpu, G.target, G.roster, G.error, G.teams]) : G.phase === 'results' ? 'res:' + G.matchId : '';
       if (key === overlayKey) return; overlayKey = key;
       el.innerHTML = G.phase === 'setup' ? setupHtml(game, G) : G.phase === 'results' ? resultsHtml(game, G) : '';
     }

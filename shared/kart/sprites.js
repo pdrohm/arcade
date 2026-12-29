@@ -125,9 +125,91 @@
     if (v % 3 === 0) { ctx.fillStyle = '#ff9ecb'; ctx.fillRect(26, 6, 3, 3); ctx.fillRect(10, 16, 3, 3); }
     return { frames: [outline(c)], s: 12, w: 40, h: 28 };
   }
+  // ---- cenário de cada pista: 3 peças altas (trees) e 3 baixas, de beira de pista (bushes) -------------
+  function sheet(w, h, s, paint) { var c = make(w, h); paint(c.getContext('2d')); return { frames: [outline(c)], s: s, w: w, h: h }; }
+  function tri(ctx, x0, y0, x1, y1, x2, y2, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill(); }
+  function building(v) {   // prédio da cidade à noite: janelas acesas e um letreiro
+    var body = ['#3a3f7d', '#4b2f78', '#23486b'][v], sign = ['#ff4fa3', '#3df0e0', '#ffe14d'][v], hh = [132, 104, 84][v];
+    return sheet(66, 140, 6.2, function (ctx) {
+      var top = 138 - hh, x, y; ctx.fillStyle = body; ctx.fillRect(4, top, 58, hh); ctx.fillStyle = shade(body, -.4); ctx.fillRect(46, top, 16, hh);
+      ctx.fillStyle = shade(body, .25); ctx.fillRect(4, top, 58, 4);
+      for (y = top + 24; y < 126; y += 12) for (x = 9; x < 58; x += 9) { ctx.fillStyle = (x * 7 + y * 5 + v * 3) % 5 < 3 ? (x > 44 ? '#c79b3a' : '#ffd76a') : shade(body, -.55); ctx.fillRect(x, y, 5, 7); }
+      ctx.fillStyle = INK; ctx.fillRect(8, top + 7, 36, 13); ctx.fillStyle = sign; ctx.fillRect(10, top + 9, 32, 9);
+      ctx.fillStyle = INK; for (x = 0; x < 4; x++) ctx.fillRect(13 + x * 7, top + 11, 4, 5);
+    });
+  }
+  function lamp(v) {
+    var glow = ['#3df0e0', '#ff4fa3', '#ffe14d'][v];
+    return sheet(26, 74, 11, function (ctx) { ctx.fillStyle = '#6a70a8'; ctx.fillRect(11, 14, 4, 58); ctx.fillRect(7, 68, 12, 5); ctx.fillStyle = glow; ellipse(ctx, 13, 10, 9, 9); ctx.fill(); ctx.fillStyle = '#ffffff'; ellipse(ctx, 11, 8, 4, 4); ctx.fill(); });
+  }
+  function pine(v) {
+    var leaf = ['#2f7d62', '#3a8f6b', '#286b58'][v], n = 3 + (v === 1 ? 1 : 0);
+    return sheet(56, 92, 9.5, function (ctx) {
+      var i; ctx.fillStyle = '#7a4a34'; ctx.fillRect(24, 74, 8, 16);
+      for (i = n - 1; i >= 0; i--) { var y = 4 + i * (62 / n), w = 11 + i * (16 / (n - 1)), h = 78 / n + 6; tri(ctx, 28, y, 28 - w, y + h, 28 + w, y + h, leaf); tri(ctx, 28, y, 32, y + h, 28 + w, y + h, shade(leaf, -.3)); tri(ctx, 28, y, 28 - w * .6, y + h * .6, 28 + w * .45, y + h * .5, '#ffffff'); }
+    });
+  }
+  function snow(v) {
+    if (v === 1) return sheet(34, 48, 13, function (ctx) {   // boneco de neve
+      ctx.fillStyle = '#ffffff'; ellipse(ctx, 17, 35, 13, 11); ctx.fill(); ellipse(ctx, 17, 18, 9, 9); ctx.fill(); ctx.fillStyle = '#c9dcf0'; ctx.fillRect(12, 43, 14, 3);
+      ctx.fillStyle = INK; ctx.fillRect(9, 7, 16, 3); ctx.fillRect(12, 2, 10, 6); ctx.fillRect(13, 16, 2, 3); ctx.fillRect(19, 16, 2, 3); ctx.fillStyle = '#f0443a'; ctx.fillRect(9, 25, 16, 4); ctx.fillStyle = '#ff8a3d'; ctx.fillRect(16, 19, 6, 2); });
+    return sheet(40, 22, 12, function (ctx) { ctx.fillStyle = '#ffffff'; ellipse(ctx, 20, 15, 18, 6); ctx.fill(); ellipse(ctx, v ? 14 : 25, 10, 10, 7); ctx.fill(); ctx.fillStyle = '#c3d8ee'; ellipse(ctx, 22, 18, 15, 3); ctx.fill(); });
+  }
+  function palm(v) {
+    var leaf = ['#2fae62', '#45c46c', '#239457'][v], lean = [6, -6, 2][v];
+    return sheet(72, 92, 9, function (ctx) {
+      var i; for (i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? '#b07a45' : '#97643a'; ctx.fillRect(33 + lean * (1 - i / 8), 28 + i * 7, 7, 7); }
+      var cx = 36 + lean, ends = [[-30, 6], [-24, -14], [-4, -24], [20, -18], [30, 2], [-20, 20], [20, 20]];
+      for (i = 0; i < ends.length; i++) { var ex = cx + ends[i][0], ey = 28 + ends[i][1], nx = -ends[i][1] * .22, ny = Math.abs(ends[i][0]) * .22; ctx.fillStyle = i % 2 ? leaf : shade(leaf, -.25); ctx.beginPath(); ctx.moveTo(cx, 26); ctx.quadraticCurveTo(cx + ends[i][0] * .5 + nx, 26 + ends[i][1] * .5 - ny - 5, ex, ey); ctx.quadraticCurveTo(cx + ends[i][0] * .5 - nx, 26 + ends[i][1] * .5 + ny, cx, 32); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = '#7a4a2c'; ellipse(ctx, cx - 3, 32, 4, 4); ctx.fill(); ellipse(ctx, cx + 5, 33, 4, 4); ctx.fill();
+    });
+  }
+  function beach(v) {
+    if (v === 2) return sheet(40, 24, 13, function (ctx) { ctx.fillStyle = '#a98f7a'; ellipse(ctx, 20, 17, 17, 6); ctx.fill(); ellipse(ctx, 14, 12, 9, 8); ctx.fill(); ctx.fillStyle = '#c9b29c'; ellipse(ctx, 12, 9, 5, 4); ctx.fill(); });
+    var col = ['#f0443a', '#3db4f2'][v];   // guarda-sol
+    return sheet(48, 48, 12, function (ctx) { var i; ctx.fillStyle = '#fff1c9'; ctx.fillRect(23, 18, 3, 28); for (i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : col; ctx.beginPath(); ctx.moveTo(24, 3); ctx.lineTo(3 + i * 10.5, 22); ctx.lineTo(13.5 + i * 10.5, 22); ctx.closePath(); ctx.fill(); } });
+  }
+  function rock(v, small) {
+    var body = ['#5d3a44', '#4a2c3a', '#6d4348'][v];
+    if (small) return sheet(40, 26, 12, function (ctx) { tri(ctx, 2, 24, 14, 4, 26, 24, body); tri(ctx, 14, 24, 28, 9, 38, 24, shade(body, -.25)); ctx.fillStyle = '#ff8a3d'; ctx.fillRect(13, 12, 2, 6); ctx.fillRect(15, 17, 2, 5); });
+    return sheet(56, 88, 8, function (ctx) { tri(ctx, 4, 86, 24 + v * 3, 4 + v * 10, 40, 86, body); tri(ctx, 24 + v * 3, 4 + v * 10, 40, 86, 30, 86, shade(body, -.35)); tri(ctx, 28, 86, 44, 38 - v * 5, 54, 86, shade(body, -.15)); ctx.fillStyle = '#ff8a3d'; ctx.fillRect(22, 40, 3, 14); ctx.fillRect(25, 52, 3, 12); ctx.fillRect(21, 62, 3, 16); ctx.fillStyle = '#ffce1f'; ctx.fillRect(23, 46, 1, 26); });
+  }
+  function scenery(kind) {
+    var i, out = { trees: [], bushes: [] };
+    for (i = 0; i < 3; i++) {
+      out.trees.push(kind === 'neon' ? building(i) : kind === 'neve' ? pine(i) : kind === 'praia' ? palm(i) : kind === 'lava' ? rock(i) : tree(i));
+      out.bushes.push(kind === 'neon' ? lamp(i) : kind === 'neve' ? snow(i) : kind === 'praia' ? beach(i) : kind === 'lava' ? rock(i, true) : bush(i));
+    }
+    return out;
+  }
+  // Céu da noite: estrelas e lua no lugar das nuvens.
+  function stars(w, h) {
+    var c = make(w, h), ctx = c.getContext('2d'), i;
+    for (i = 0; i < 90; i++) { ctx.fillStyle = i % 5 ? '#ffffff' : '#ffe9a8'; var z = i % 7 === 0 ? 3 : 2; ctx.fillRect((i * 197) % w, (i * 61) % h, z, z); }
+    ctx.fillStyle = '#fff1c9'; ellipse(ctx, w * .3, h * .4, 22, 22); ctx.fill(); ctx.fillStyle = '#e3cf9a'; ellipse(ctx, w * .3 - 7, h * .4 - 5, 5, 4); ctx.fill(); ellipse(ctx, w * .3 + 7, h * .4 + 7, 4, 3); ctx.fill();
+    return c;
+  }
+  function skyline(theme, w, h) {
+    var c = make(w, h), ctx = c.getContext('2d'), k, x, y;
+    for (k = 0; k < 2; k++) for (x = 0; x < w;) {
+      var bw = 26 + (x * 13 + k * 31) % 34, bh = h * (k ? .3 : .48) + (x * 29 + k * 17) % (h * .34); if (x + bw > w - 20) bw = w - x;
+      ctx.fillStyle = theme.mountains[k ? 2 : 0]; ctx.fillRect(x, h - bh, bw, bh);
+      ctx.fillStyle = k ? '#ffd76a' : '#8f7fe0'; for (y = h - bh + 7; y < h - 6; y += 9) for (var q = x + 5; q < x + bw - 5; q += 8) if ((q * 3 + y * 7) % 11 < 4) ctx.fillRect(q, y, 3, 4);
+      x += bw;
+    }
+    return c;
+  }
+  function islands(theme, w, h) {   // praia: ilhas baixas sobre a linha do mar
+    var c = make(w, h), ctx = c.getContext('2d'), i;
+    for (i = 0; i < 5; i++) { var x = 90 + i * 205, r = 60 + (i * 37) % 50; ctx.fillStyle = theme.mountains[i % 3]; ellipse(ctx, x, h - 14, r, 38 + (i * 23) % 30); ctx.fill(); ctx.fillStyle = shade(theme.mountains[i % 3], .3); ellipse(ctx, x - r * .3, h - 34, r * .4, 12); ctx.fill(); }
+    ctx.fillStyle = theme.far[1]; ctx.fillRect(0, h - 16, w, 16); ctx.fillStyle = '#ffffff'; for (i = 0; i < 40; i++) ctx.fillRect((i * 173) % w, h - 13 + (i % 3) * 4, 16, 1);
+    return c;
+  }
   function star() { var c = make(16, 16), ctx = c.getContext('2d'), i; ctx.fillStyle = '#fff'; ctx.beginPath(); for (i = 0; i < 10; i++) { var a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? 3 : 7.5; ctx.lineTo(8 + Math.cos(a) * d, 8 + Math.sin(a) * d); } ctx.closePath(); ctx.fill(); return c; }
   // Fundo em camadas: montanhas e nuvens num painel que dá a volta completa (1 largura = 360°).
   function panorama(theme, w, h) {
+    if (theme.kind === 'neon') return skyline(theme, w, h);
+    if (theme.kind === 'praia') return islands(theme, w, h);
     var c = make(w, h), ctx = c.getContext('2d'), cols = theme.mountains, i, k, x;
     for (k = 0; k < 3; k++) {
       var base = h - k * (h * .22), amp = h * (.5 - k * .12), n = 7 + k * 4;
@@ -138,7 +220,8 @@
     }
     return c;
   }
-  function clouds(w, h) {
+  function clouds(w, h, night) {
+    if (night) return stars(w, h);
     var c = make(w, h), ctx = c.getContext('2d'), i, j;
     for (i = 0; i < 9; i++) { var x = (i + .3) / 9 * w + (i % 2) * 40, y = 20 + (i * 37) % (h - 40), s = 14 + (i * 7) % 12; ctx.fillStyle = '#ffffff';
       for (j = 0; j < 4; j++) { ellipse(ctx, x + (j - 1.5) * s * .9, y + (j % 2) * s * .25, s * (j === 1 || j === 2 ? 1.1 : .8), s * (j === 1 || j === 2 ? .8 : .6)); ctx.fill(); }
@@ -146,5 +229,5 @@
     return c;
   }
   function checker() { var c = make(16, 16), ctx = c.getContext('2d'); ctx.fillStyle = '#fff1c9'; ctx.fillRect(0, 0, 16, 16); ctx.fillStyle = INK; ctx.fillRect(0, 0, 8, 8); ctx.fillRect(8, 8, 8, 8); return c; }
-  window.KartSprites = { INK: INK, DIRS: DIRS, make: make, shade: shade, mix: mix, ellipse: ellipse, render: render, kart: kart, itembox: itembox, rocket: rocket, bomb: bomb, mine: mine, banana: banana, nitro: nitro, pole: pole, tree: tree, bush: bush, star: star, panorama: panorama, clouds: clouds, checker: checker };
+  window.KartSprites = { INK: INK, DIRS: DIRS, make: make, shade: shade, mix: mix, ellipse: ellipse, render: render, kart: kart, itembox: itembox, rocket: rocket, bomb: bomb, mine: mine, banana: banana, nitro: nitro, pole: pole, scenery: scenery, star: star, panorama: panorama, clouds: clouds, checker: checker };
 })();

@@ -57,18 +57,18 @@ body.kart-tv #game{display:block}body.kart-tv #stage{width:100%;height:calc(100v
 .kart-podium{display:flex;align-items:flex-end;justify-content:center;width:100%;margin-top:2rem}
 .kpd{position:relative;width:15rem;margin:0 .4rem;padding:1rem .8rem 0;text-align:center;box-shadow:none}
 .kpd .kp-portrait{width:5.8rem;height:5.8rem;margin:0 auto .5rem;border:.22rem solid #0f0f14;overflow:hidden}
-.kpd strong{display:block;font-family:'Archivo',sans-serif;font-weight:900;font-stretch:125%;font-size:1.45rem;line-height:1.05;text-transform:uppercase;word-wrap:break-word}
+.kpd strong{display:block;font-family:'Archivo',sans-serif;font-weight:900;font-stretch:112%;font-size:1.35rem;line-height:1.05;text-transform:uppercase;word-wrap:break-word}
 .kpd strong .avatar{vertical-align:-.35rem}
-.kpd small{display:block;margin:.35rem 0 .7rem;font-family:'Pixelify Sans',monospace;font-size:1.3rem;font-weight:700;color:#0f0f14}
-.kpd .kpd-step{margin:0 -1.05rem;padding:.6rem 0 0;border:.25rem solid #0f0f14;border-bottom:0;font-family:'Pixelify Sans',monospace;font-size:3.2rem;font-weight:700;line-height:1;background-image:radial-gradient(rgba(15,15,20,.18) 2px,transparent 2.1px);background-size:16px 16px}
-.kpd-1{z-index:2}.kpd-1 .kpd-step{height:6.4rem;background-color:#ffce1f}.kpd-2 .kpd-step{height:4.4rem;background-color:#3db4f2}.kpd-3 .kpd-step{height:3.2rem;background-color:#ff7ab8}
+.kpd small{display:block;margin:.35rem 0 .7rem;font-family:'Archivo',sans-serif;font-stretch:100%;font-size:1.1rem;font-weight:900;color:#0f0f14}
+.kpd .kpd-step{margin:0 -1.05rem;padding:.6rem 0 0;border:.25rem solid #0f0f14;border-bottom:0;font-family:'Archivo',sans-serif;font-stretch:125%;font-size:2.6rem;font-weight:900;line-height:1;background-image:radial-gradient(rgba(15,15,20,.18) 2px,transparent 2.1px);background-size:16px 16px}
+.kpd-1{z-index:2}.kpd-1 .kpd-step{height:6.4rem;background-color:#ffce1f}.kpd-2 .kpd-step{height:4.4rem;background-color:#3db4f2}.kpd-3 .kpd-step{height:3.2rem;padding-top:.35rem;font-size:2.2rem;background-color:#ff7ab8}
 .kpd-1{box-shadow:.55rem 0 0 #0f0f14}
 .kpd .kpd-crown{position:absolute;left:50%;top:-1.8rem;width:3.2rem;height:3.2rem;margin-left:-1.6rem;-webkit-transform:rotate(-8deg);transform:rotate(-8deg)}
 .kart-podium-base{width:48rem;max-width:100%;height:1.3rem;background:#0f0f14}
 .kv-av{margin-right:.4em}
 .kart-others{display:flex;flex-wrap:wrap;justify-content:center;margin-top:1rem}
 .kart-others>span{display:inline-flex;align-items:center;margin:.4rem;padding:.45rem 1rem;font-size:1.1rem;font-weight:900;box-shadow:.35rem .35rem 0 #0f0f14}
-.kart-others .ko-n{font-family:'Pixelify Sans',monospace;font-weight:700;font-size:1.4rem;margin-right:.5rem}
+.kart-others .ko-n{font-family:'Archivo',sans-serif;font-stretch:125%;font-weight:900;font-size:1.2rem;margin-right:.5rem}
 .kv-portrait{display:inline-block;width:1.8em;height:1.8em;margin-right:.4em;border:.12rem solid #0f0f14;overflow:hidden;vertical-align:middle}
 .kart-confetti{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;pointer-events:none}
 .kart-confetti i{position:absolute;top:-20px;width:.7rem;height:1rem;border:.12rem solid #0f0f14;-webkit-animation:kart-fall 3.2s linear infinite;animation:kart-fall 3.2s linear infinite}

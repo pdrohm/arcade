@@ -17,10 +17,13 @@
               '<span class="kart-stick-knob" aria-hidden="true"><span></span></span>' +
             '</div>' +
           '</div>' +
-          '<small class="kart-control-caption">ANALÓGICO</small>' +
+          // Volante por inclinação: a mão esquerda fica livre, então o B ganha um botão grande deste lado.
+          (o.tilt ? '<button class="kart-pad kart-tilt-drift" data-control="drift" aria-pressed="false" aria-label="B, pular e derrapar"><b>B</b><small>SEGURE NA CURVA</small><span class="kart-drift-fill" aria-hidden="true"></span></button>' : '') +
+          '<small class="kart-control-caption">' + (o.tilt ? 'DERRAPAR' : 'ANALÓGICO') + '</small>' +
         '</div>' +
         '<div class="kart-console-center">' +
-          '<div class="kart-pixel-logo"><small>ARCADE</small><b>KART</b></div>' +
+          (o.tilt ? '<div class="kart-wheel-box"><span class="kart-wheel-view" aria-hidden="true"><i></i></span><button type="button" data-center>CENTRALIZAR</button></div>'
+            : '<div class="kart-pixel-logo"><small>ARCADE</small><b>KART</b></div>') +
           '<div class="kart-item-display">' +
             '<span id="kart-item" class="kart-item-slot" aria-hidden="true"></span>' +
             '<span><small>ITEM</small><b id="kart-item-name">SEM ITEM</b><em>APERTE X</em></span>' +
@@ -34,7 +37,7 @@
           '<button class="kart-pad kart-boost kart-key-y" data-control="boost" aria-pressed="false" aria-label="Y, turbo"><b>Y</b><small id="kart-boost-state">TURBO</small></button>' +
         '</div>' +
       '</div>' +
-      '<p class="kart-help">SEGURE A PARA ACELERAR</p>' +
+      '<p class="kart-help" id="kart-help">SEGURE A PARA ACELERAR</p>' +
     '</div>';
   }
   window.KartGamepad = { html: html };

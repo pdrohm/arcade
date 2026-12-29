@@ -10,7 +10,7 @@ module.exports = require('../../shared/bash/engine')({
     'Cada pulo pinta a casa da sua cor.',
     'Pegue a caixa ! para trocar suas casas por pontos.',
     'Os outros podem repintar as suas casas.',
-    'Use setas, botas e mísseis (botão A).',
-    'Quem tiver mais pontos guardados em 90 s ganha.',
+    'Use setas, balde de tinta, raio, botas e mísseis (botão A).',
+    'Nos últimos 20 s tudo vale em dobro. Mais pontos guardados ganha!',
   ],
 }, require('./sim'));

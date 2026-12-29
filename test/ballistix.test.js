@@ -32,8 +32,8 @@ test('quatro arenas, controles num eixo só e pontos por arena', () => {
   assert.deepEqual(Sim.levels.map(l => l.id), ['quadra', 'praia', 'canhao', 'ceu']);
   for (const l of Sim.levels) { assert.ok(l.how.length >= 3 && l.how.length <= 5); assert.ok(l.name && l.short); }
   assert.equal(Sim.controls('quadra').stick, 'axis');
-  assert.deepEqual(Sim.controls('quadra').buttons.map(b => b.id), ['a', 'b']);
-  assert.deepEqual(Sim.controls('praia').buttons.map(b => b.id), ['a', 'b', 'c']);
+  assert.deepEqual(Sim.controls('quadra').buttons.map(b => b.id), ['a'], 'sem turbo: só a ONDA');
+  assert.deepEqual(Sim.controls('praia').buttons.map(b => b.id), ['a', 'b']);
   for (const id of ['quadra', 'praia', 'canhao', 'ceu']) for (const b of Sim.controls(id).buttons) assert.ok(b.label.length <= 8 && b.label === b.label.toUpperCase());
   const pts = { quadra: 15, praia: 12, canhao: 20, ceu: 20 };
   for (const id in pts) assert.ok(Sim.create(four(), { level: id }).players.every(p => p.pts === pts[id]));
@@ -41,15 +41,21 @@ test('quatro arenas, controles num eixo só e pontos por arena', () => {
   assert.deepEqual([0, 1, 2, 3].map(s => Sim.private(w, s).axis), ['h', 'h', 'v', 'v']);
 });
 
-test('o trenó anda só no seu eixo, com turbo, sem passar dos postes', () => {
+test('o carrinho anda só no seu eixo, rápido, sem passar dos postes', () => {
   const w = quiet();
   const inp = () => [{ x: 1, y: 1 }, { x: -1, b: true }, { y: 1, x: 1 }, { y: -1 }];
-  run(w, 0.1, inp);
+  run(w, 0.2, inp);
   assert.ok(w.players[0].p > 7 && w.players[1].p < 7, 'embaixo e em cima usam o x');
   assert.ok(w.players[2].p > 7 && w.players[3].p < 7, 'esquerda e direita usam o y');
-  assert.ok(Math.abs(w.players[1].v) > Math.abs(w.players[0].v), 'turbo é mais rápido');
+  assert.ok(Math.abs(w.players[0].v) > 19, 'velocidade cheia sem turbo: ' + w.players[0].v);
+  assert.equal(Math.abs(w.players[1].v), Math.abs(w.players[0].v), 'B não é mais turbo');
   run(w, 3, inp);
   assert.equal(w.players[0].p, C.P_MAX); assert.equal(w.players[1].p, C.P_MIN);
+  // gente: meio analógico já é velocidade cheia, e chega lá rápido; CPU não ganha esse empurrão
+  const h = quiet('quadra', [{ slot: 0, bot: false }, { slot: 1, bot: true }]);
+  run(h, 0.1, () => [{ x: 0.5 }, { x: 0.5 }]);
+  assert.equal(h.players[0].v, C.MOVE, 'meio analógico = cheia em 0,1 s');
+  assert.ok(h.players[1].v < C.MOVE * 0.6, 'CPU segue o próprio analógico');
 });
 
 test('bola no gol tira 1 ponto; com 0 o gol fecha e vira parede', () => {
@@ -109,7 +115,7 @@ test('velocidade cresce com os rebotes mas tem teto', () => {
   assert.ok(top <= C.VMAX + 1e-6, 'teto: ' + top);
 });
 
-test('chute: a bola volta forte, gasta carga e a carga volta', () => {
+test('onda: empurra as bolas perto para longe, cada uma na sua direção; gasta carga e a carga volta', () => {
   const w = quiet();
   const pl = w.players[0]; pl.p = 7;
   const b = ball(w, 7, 11.5, 0.2, 6);
@@ -117,19 +123,59 @@ test('chute: a bola volta forte, gasta carga e a carga volta', () => {
   for (let t = 0; t < 0.7; t += DT) {
     const d = (14 - C.DEPTH - C.SLED_R - C.R) - b.y;
     const ins = idle(w);
-    if (press && d < 0.3) { ins[0] = { a: true, ap: true }; press = false; }
+    if (press && d < 0.6) { ins[0] = { a: true, ap: true }; press = false; }
     Sim.step(w, ins, DT);
   }
-  assert.ok(b.vy < 0 && Math.hypot(b.vx, b.vy) >= 12, 'chutada: ' + Math.hypot(b.vx, b.vy));
-  assert.ok(pl.charges < C.KICK_MAX, 'gastou carga');
-  assert.ok(Sim.private(w, 0).bar < 1);
-  run(w, 3);
-  assert.equal(pl.charges, C.KICK_MAX, 'carga voltou');
-  // sem carga não chuta
-  pl.charges = 0.5;
-  Sim.step(w, [{ a: true, ap: true }, {}, {}, {}], DT);
-  assert.equal(pl.kickT, 0);
+  assert.ok(b.vy < 0 && Math.hypot(b.vx, b.vy) >= 12, 'empurrada: ' + Math.hypot(b.vx, b.vy));
+  // em todas as direções: bola à direita vai para a direita, à esquerda vai para a esquerda,
+  // bola indo embora também ganha força, bola longe não muda
+  const w2 = quiet(); w2.players[0].p = 7;
+  const yb = 14 - C.DEPTH;
+  const right = ball(w2, 9.6, yb - 0.9, 0, 3), left = ball(w2, 4.5, yb - 0.9, 0, 3), away = ball(w2, 7, yb - 1.6, 0, -5), far = ball(w2, 7, 5, 0, -5);
+  Sim.step(w2, [{ a: true, ap: true }, {}, {}, {}], DT);
+  assert.ok(right.vx > 0 && right.vy < 0, 'direita foi para a direita e para dentro');
+  assert.ok(left.vx < 0 && left.vy < 0, 'esquerda foi para a esquerda e para dentro');
+  assert.ok(Math.hypot(right.vx, right.vy) >= 12 && Math.hypot(away.vx, away.vy) >= 12, 'saíram fortes');
+  assert.ok(Math.abs(right.vx) > Math.abs(right.vy) * 0.5, 'bola do lado sai bem de lado');
+  assert.equal(Math.hypot(far.vx, far.vy), 5, 'longe não é afetada');
+  assert.ok(w2.fx.some(f => f.k === 'wave' && f.slot === 0));
+});
+
+test('onda como no Crash Bash: pegou bola volta quase na hora; errou espera 4 s', () => {
+  const w = quiet(); const pl = w.players[0]; pl.p = 7;
+  const press = [{ a: true, ap: true }, {}, {}, {}];
+  // pegou bola: pronta de novo em CD_HIT
+  ball(w, 7, 14 - C.DEPTH - 1, 0, 3);
+  Sim.step(w, press, DT);
+  assert.ok(pl.cd > 0 && pl.cd <= C.CD_HIT, 'espera curta: ' + pl.cd);
   assert.equal(Sim.private(w, 0).off.a, true);
+  run(w, C.CD_HIT + 0.05);
+  assert.equal(pl.cd, 0); assert.equal(Sim.private(w, 0).off.a, false); assert.equal(Sim.private(w, 0).bar, 1);
+  // errou (nenhuma bola perto): espera CD_MISS
+  Sim.step(w, press, DT);
+  assert.ok(pl.cd > C.CD_MISS - 0.1, 'espera longa: ' + pl.cd);
+  run(w, 1);
+  assert.ok(Sim.private(w, 0).bar > 0.2 && Sim.private(w, 0).bar < 0.4, 'barra enchendo');
+  Sim.step(w, press, DT);
+  assert.equal(pl.kickT, 0, 'apertar esperando não faz nada');
+  run(w, C.CD_MISS);
+  assert.equal(pl.cd, 0, 'pronta de novo');
+});
+
+test('as bolas saem dos postes dos cantos, na diagonal, para o gol escolhido', () => {
+  for (let i = 0; i < 20; i++) {
+    const w = Sim.create(four(), { level: 'quadra' });
+    let spawn = null;
+    for (let t = 0; t < 3 && !spawn; t += DT) { Sim.step(w, idle(w), DT); spawn = w.fx.find(f => f.k === 'spawn'); w.fx.length = 0; }
+    assert.ok(spawn, 'saiu uma bola');
+    const o = C.mouth(spawn.c);
+    assert.ok(Math.abs(spawn.x - o.x) < 0.01 && Math.abs(spawn.y - o.y) < 0.01, 'da boca do canto');
+    assert.ok(Math.hypot(spawn.x - 7, spawn.y - 7) > 6, 'longe do meio');
+    const b = w.balls[0];
+    assert.ok(Math.abs(b.vx) > 1 && Math.abs(b.vy) > 1, 'na diagonal');
+    assert.ok((b.x - 7) * b.vx < 0 || (b.y - 7) * b.vy < 0, 'para dentro da quadra');
+  }
+  assert.ok(Sim.snapshot(Sim.create(four(), { level: 'quadra' })).disp.c !== undefined);
 });
 
 test('choque de bolas é elástico (troca as velocidades na batida de frente)', () => {
@@ -174,12 +220,12 @@ test('Praia: o ímã puxa e guarda bolas, solta todas fortes, e esquenta se segu
   const w = quiet('praia');
   const pl = w.players[0]; pl.p = 7;
   const a = ball(w, 6.5, 10.5, 0.4, 1), b = ball(w, 7.6, 10.2, -0.4, 1);
-  const hold = [{ c: true, cp: true }, {}, {}, {}], keep = [{ c: true }, {}, {}, {}];
+  const hold = [{ b: true, bp: true }, {}, {}, {}], keep = [{ b: true }, {}, {}, {}];
   Sim.step(w, hold, DT);
   for (let t = 0; t < 1.2; t += DT) Sim.step(w, keep, DT);
   assert.equal(pl.held.length, 2, 'guardou as duas');
   assert.equal(Sim.private(w, 0).msg, 'ÍMÃ 2/' + C.MAG_MAX);
-  Sim.step(w, [{ c: false, cr: true }, {}, {}, {}], DT);
+  Sim.step(w, [{ b: false, br: true }, {}, {}, {}], DT);
   assert.equal(pl.held.length, 0);
   for (const x of [a, b]) { assert.equal(x.held, -1); assert.ok(x.vy < 0 && Math.hypot(x.vx, x.vy) > 14, 'atirou forte'); }
   // segurar demais: esquenta, solta e desliga por um tempo
@@ -188,7 +234,7 @@ test('Praia: o ímã puxa e guarda bolas, solta todas fortes, e esquenta se segu
   Sim.step(w2, hold, DT);
   for (let t = 0; t < C.MAG_HEAT + 0.2; t += DT) Sim.step(w2, keep, DT);
   assert.equal(w2.players[0].held.length, 0); assert.ok(w2.players[0].cool > 0);
-  assert.equal(Sim.private(w2, 0).off.c, true);
+  assert.equal(Sim.private(w2, 0).off.b, true);
 });
 
 test('Canhão: escudo no canto fecha o gol por um tempo; bolas batem no Canhão', () => {
@@ -206,10 +252,10 @@ test('Canhão: escudo no canto fecha o gol por um tempo; bolas batem no Canhão'
   const c = ball(w, 4, 7, 7, 0.2);
   run(w, 0.35);
   assert.ok(c.vx < 0, 'quicou no Canhão');
-  // o Canhão atira sozinho
+  // o Canhão atira sozinho (em 5 s às vezes só dá 1 tiro: 10 s não falha em 400 rodadas)
   const w2 = Sim.create(four(), { level: 'canhao' });
   let shots = 0;
-  for (let t = 0; t < 5; t += DT) { Sim.step(w2, idle(w2), DT); shots += w2.fx.filter(f => f.k === 'fire').length; w2.fx.length = 0; }
+  for (let t = 0; t < 10; t += DT) { Sim.step(w2, idle(w2), DT); shots += w2.fx.filter(f => f.k === 'fire').length; w2.fx.length = 0; }
   assert.ok(shots >= 2, 'tiros: ' + shots);
 });
 
@@ -242,7 +288,7 @@ test('cada arena cria e roda com CPUs; a bola nunca escapa; mais bolas com o tem
   for (const l of Sim.levels) {
     const w = Sim.create(four(), { level: l.id });
     let max = 0;
-    for (let t = 0; t < 40; t += DT) {
+    for (let t = 0; t < 55; t += DT) {   // uma bola a mais a cada 15 s: a 4ª chega aos 30 s
       Sim.step(w, w.players.map(p => Sim.bot(w, p.slot, 1, DT)), DT);
       w.fx.length = 0;
       max = Math.max(max, w.balls.length);
@@ -326,11 +372,11 @@ test('sala: TV + 2 celulares, loading → 3-2-1 → jogo; TV recebe o mundo e o 
   const b = await add({ t: 'join', room: 'BALX', pid: 'bravo', name: 'Bia', color: 'ciano' });
   a.send({ t: 'play', id: 'ballistix' });
   await until(() => a.game && a.game.phase === 'setup');
-  assert.equal(a.game.levels.length, 4);
+  assert.equal(a.game.levels.length, 5, '4 arenas e o Sorteio');
   assert.equal(a.game.controls.stick, 'axis');
   a.send({ t: 'bash-level', level: 1 });
   await until(() => a.game.level === 1);
-  assert.equal(a.game.controls.buttons.length, 3, 'Praia tem o ímã');
+  assert.equal(a.game.controls.buttons.length, 2, 'Praia tem o ímã');
   a.send({ t: 'bash-start' });
   await until(() => tv.game && tv.game.phase === 'loading');
   tv.send({ t: 'bash-tv-ready', matchId: tv.game.matchId });
@@ -355,6 +401,82 @@ test('sala: TV + 2 celulares, loading → 3-2-1 → jogo; TV recebe o mundo e o 
   assert.equal(tv.game.me, null);
 });
 
+// ---------- duplas, itens, bola de ouro e prêmios ----------
+const duos = () => four().map(e => ({ ...e, team: e.slot === 0 || e.slot === 2 ? 0 : 1 }));
+const shot = (w, last, hot, gold) => { const b = ball(w, 3, 12.6, 0, 9); b.last = last; b.hot = hot ? 1 : 0; b.gold = !!gold; return b; };   // entra no gol da vaga 0
+
+test('duplas: bola que o parceiro acabou de atirar volta; a dos rivais entra e conta gol', () => {
+  const w = quiet('quadra', duos());
+  shot(w, 2, true); run(w, 0.3);
+  assert.equal(w.players[0].pts, 15, 'bola quente do parceiro bate e volta'); assert.equal(w.balls.length, 1);
+  w.balls.length = 0; shot(w, 2, false); run(w, 0.3);
+  assert.equal(w.players[0].pts, 14, 'bola fria entra'); assert.ok(!w.stats[2].gols, 'gol no parceiro não conta');
+  shot(w, 1, true); run(w, 0.3);
+  assert.equal(w.players[0].pts, 13); assert.equal(w.stats[1].gols, 1); assert.equal(w.stats[0].frangos, 2);
+});
+
+test('duplas: acaba quando só sobra uma dupla, e o parceiro que caiu também vence', () => {
+  const w = quiet('quadra', duos());
+  const drop = s => { w.players[s].out = true; w.players[s].pts = 0; w.players[s].outAt = w.time; };
+  drop(2); run(w, 0.05); assert.ok(!w.result);
+  drop(1); run(w, 0.05); assert.ok(!w.result, 'ainda há um de cada dupla');
+  drop(3); run(w, 0.05);
+  assert.deepEqual(w.result.winners.slice().sort(), [0, 2]);
+  assert.deepEqual(w.result.order.slice(0, 2).sort(), [0, 2]); assert.equal(w.result.order.length, 4);
+});
+
+test('duplas só de CPUs terminam em todas as arenas', () => {
+  for (const l of Sim.levels) {
+    const w = Sim.create(duos(), { level: l.id });
+    for (let t = 0; t < 400 && !w.result; t += DT) { Sim.step(w, w.players.map(p => Sim.bot(w, p.slot, 1, DT)), DT); w.fx.length = 0; }
+    assert.ok(w.result, l.id); assert.equal(w.result.winners.length, 2);
+    assert.ok(JSON.stringify(Sim.snapshot(w)).length < 3000);
+  }
+});
+
+test('bola de ouro tira 3, nunca mais do que a pessoa tem; último ponto avisa', () => {
+  const w = quiet();
+  shot(w, 1, false, true); run(w, 0.3);
+  assert.equal(w.players[0].pts, 15 - C.GOLD_PTS); assert.equal(w.stats[1].gols, 1);
+  w.players[0].pts = 2; shot(w, 1, false); run(w, 0.3);
+  assert.ok(w.fx.some(f => f.k === 'last' && f.slot === 0)); assert.match(Sim.private(w, 0).status, /ÚLTIMO PONTO|1 PT$/);
+  shot(w, 1, false, true); run(w, 0.3);
+  assert.equal(w.players[0].pts, 0); assert.equal(w.players[0].out, true);
+});
+
+test('a bola de ouro aparece sozinha, uma por vez', () => {
+  const w = Sim.create(four(), { level: 'quadra' });
+  let most = 0, seenGold = 0;
+  for (let t = 0; t < 60 && !w.result; t += DT) {
+    Sim.step(w, w.players.map(p => Sim.bot(w, p.slot, 1, DT)), DT);
+    most = Math.max(most, w.balls.filter(b => b.gold).length);
+    seenGold += w.fx.filter(f => f.k === 'gold').length;
+    if (t < C.GOLD_AT - 1) assert.equal(most, 0, 'cedo demais');
+    w.fx.length = 0;
+  }
+  assert.equal(most, 1); assert.ok(seenGold >= 1);
+});
+
+test('itens do canto: carrinhão alarga e volta ao normal; rajada solta 3 bolas da pessoa', () => {
+  const w = quiet(), pl = w.players[0], half = pl.half;
+  const grab = k => { w.pick = { c: C.END_CORNER[0][1], t: 9, k }; for (let i = 0; i < 40 && w.pick; i++) run(w, DT / 2, () => [{ x: 1, y: 0 }]); assert.ok(!w.pick, 'pegou ' + k); w.pickT = 1e9; };
+  grab('wide'); run(w, 0.5);
+  assert.equal(pl.half, C.HALF_WIDE); assert.ok(pl.p <= C.P_MAX, 'o carrinhão não entra no poste');
+  run(w, 10); assert.equal(pl.half, half, 'acabou');
+  w.fx.length = 0; grab('burst');
+  assert.ok(w.fx.some(f => f.k === 'burst')); assert.equal(w.stats[0].itens, 2);
+  assert.equal(w.balls.filter(b => b.last === 0).length, 3);
+});
+
+test('sobraram dois rivais: duelo com uma bola a mais; com 2 pessoas desde o começo não', () => {
+  const duel = w => w.fx.filter(f => f.k === 'duel').length;
+  const w = quiet(); w.players[0].pts = 1; w.players[3].out = true; w.players[3].pts = 0;
+  shot(w, 1, false); run(w, 0.3);
+  assert.equal(w.players[0].out, true); assert.equal(duel(w), 1); assert.equal(w.duel, true); assert.ok(!w.result);
+  const d = quiet('quadra', four().slice(0, 2)); d.players[0].pts = 1; shot(d, 1, false); run(d, 0.3);
+  assert.equal(duel(d), 0); assert.deepEqual(d.result.winners, [1]);
+});
+
 // A TV para de desenhar de vez se o draw() jogar um erro: desenha todos os estados num canvas falso.
 test('TV desenha todos os estados (escudo, ímã, motor, eliminado, morte súbita) sem erro', () => {
   const vm = require('node:vm');
@@ -377,12 +499,20 @@ test('TV desenha todos os estados (escudo, ímã, motor, eliminado, morte súbit
     const w = Sim.create(four(), { level: l.id });
     run(w, 12, x => x.players.map(p => Sim.bot(x, p.slot, 1, DT)));
     w.players[0].shield = 3; w.players[1].mag = true; w.players[1].magT = 2; w.players[2].out = true; w.players[3].flash = 0.4;
+    w.players[0].wide = 4; w.players[0].half = 2; w.balls[0].gold = true; w.balls[0].hot = 0.3; w.balls[0].last = 1;
     w.pick = { c: 1, t: 2 }; w.sd = 1;
     if (w.sky) { w.sky.phase = 'warn'; w.sky.next = 2; }
     const S = JSON.parse(JSON.stringify(Sim.snapshot(w)));
     assert.deepEqual(game.arena(S).w > 14, true);
     game.draw(K, S, {});
-    for (const k of ['goal', 'out', 'hit', 'kick', 'bump', 'spawn', 'fire', 'shield', 'grab', 'blast', 'heat', 'engine', 'sd']) game.fx(K, { k, x: 3, y: 4, slot: 0, side: 0, c: 1 }, S);
+    for (const k of ['goal', 'out', 'hit', 'kick', 'wave', 'bump', 'spawn', 'fire', 'shield', 'grab', 'blast', 'heat', 'engine', 'sd', 'wide', 'burst', 'gold', 'duel', 'last']) game.fx(K, { k, x: 3, y: 4, slot: 0, side: 0, c: 1, n: 3, by: 1, a: 0, b: 1 }, S);
+    for (const it of ['wide', 'burst', 'shield']) { S.pick = { c: 3, t: 1, k: it }; game.draw(K, S, {}); }
     assert.match(game.hud(0, S).text, /PTS/); assert.equal(game.hud(2, S).out, true);
   }
+  // mundo de um servidor antigo (lançador sem canto) não pode derrubar o desenho
+  const old = JSON.parse(JSON.stringify(Sim.snapshot(Sim.create(four(), { level: 'quadra' }))));
+  old.disp = { w: 0.5, a: 1 };
+  game.draw(K, old, {});
+  old.disp = { w: 0.5, a: 1, c: 2 };
+  game.draw(K, old, {});
 });

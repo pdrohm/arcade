@@ -2,9 +2,14 @@
 const crypto = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const Sim = require('../../shared/kart/simulation');
+const W = require('../../shared/kart/world');
+const Avatar = require('../../shared/avatar');
+const Cpu = require('./cpu');
 const DRIVERS = ['Robô', 'Alien', 'Esqueleto', 'Gato', 'Cavaleiro', 'Geleia'];
 const KARTS = ['Faísca', 'Cometa', 'Tijolinho'];
 const INPUT_TTL = 350;
+const listed = maps => maps.map(m => ({ id: m.id, name: m.name }));
+const TRACKS = { race: listed(W.RACES), battle: listed(W.BATTLES) };
 module.exports = {
   meta: {
     id: 'kart', name: 'KART', category: 'acao', glyph: '»', emoji: '🏎️',
@@ -16,14 +21,36 @@ module.exports = {
       'Segure A para acelerar e use o analógico para virar.',
       'Aperte B para pular. Segure B e vire para derrapar. X usa item e Y ativa o turbo.',
       'Na corrida, complete as voltas antes dos outros. Na batalha, sobreviva e faça pontos.',
-      'A TV mostra a pista, os carros e o resultado em tempo real.',
+      'Sozinho? A CPU completa a largada. Quem começa a partida escolhe a pista e o nível dela.',
+      'Largada turbo: aperte A bem na hora do JÁ!',
     ],
   },
   create(api) {
     let phase = 'setup', mode = 'race', matchId = crypto.randomUUID(), roster = [], world = null;
     let tvReady = false, countdown = 3, error = '', loop = null, inputs = new Map();
     let previous = 0, accumulator = 0, streamClock = 0, phaseClock = 0, disposed = false;
+    // CPUs ficam fora do roster: o roster é só de pessoas (dono, prontos, saídas e trocas de pid).
+    let cpus = [], brains = new Map(), cpuCount = 3, cpuLevel = 1, goAt = 0;
+    const choice = { race: 'aurora', battle: 'forte' }; let track = 'aurora';
     const now = () => performance.now();
+    const validTrack = (m, id) => id === 'sorteio' || TRACKS[m].some(t => t.id === id);
+    // Na preparação a TV já mostra a pista escolhida; o sorteio só sai na largada, sem repetir a última.
+    function previewTrack() { track = choice[mode] === 'sorteio' ? (TRACKS[mode].some(t => t.id === track) ? track : TRACKS[mode][0].id) : choice[mode]; }
+    function drawTrack() {
+      if (choice[mode] !== 'sorteio') { track = choice[mode]; return; }
+      const pool = TRACKS[mode].filter(t => t.id !== track); track = (pool.length ? pool : TRACKS[mode])[Math.floor(Math.random() * Math.max(1, pool.length))].id;
+    }
+    function shuffled(list) { return list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]); }
+    function makeCpus() {
+      const n = Math.min(cpuCount, 4 - roster.length), names = shuffled(Cpu.NAMES), used = new Set(roster.map(p => p.color));
+      const drivers = shuffled(DRIVERS.map((_, i) => i).filter(i => !roster.some(p => p.driver === i)));
+      cpus = []; brains = new Map();
+      for (let i = 0; i < n; i++) {
+        const color = Cpu.COLORS.find(c => !used.has(c)); used.add(color);
+        cpus.push({ pid: 'cpu-' + (i + 1), bot: true, name: 'CPU ' + names[i], av: Avatar.random(), color, driver: drivers[i % drivers.length], kart: Math.floor(Math.random() * KARTS.length), ready: true });
+        brains.set('cpu-' + (i + 1), Cpu.createBrain(cpuLevel));
+      }
+    }
     function entrant(p, i) { return { pid: p.pid, name: p.name, av: p.av, color: api.colorInfo(p.color).hex, driver: i % DRIVERS.length, kart: 0, ready: false }; }
     function syncNames() {
       for (const p of roster) { const live = api.byPid(p.pid); if (live) { p.name = live.name; p.av = live.av; } }
@@ -46,15 +73,16 @@ module.exports = {
           } else if (phase === 'countdown') {
             phaseClock += 1 / 60;
             const next = Math.max(0, Math.ceil(3 - phaseClock));
-            if (next !== countdown) { countdown = next; if (!next) phase = 'playing'; publish(); }
+            if (next !== countdown) { countdown = next; if (!next) { phase = 'playing'; goAt = n; } publish(); }
           } else if (phase === 'playing') {
             const sampled = new Map();
             for (const p of roster) {
               const input = inputs.get(p.pid);
               const active = !!input && n - input.at < INPUT_TTL && input.active;
-              sampled.set(p.pid, active ? { steer: input.steer, throttle: input.throttle, drift: input.drift || input.pendingDrift, item: input.item || input.pendingItem, boost: input.boost || input.pendingBoost, active: true } : { steer: 0, throttle: false, drift: false, item: false, boost: false, active: false });
+              sampled.set(p.pid, active ? { steer: input.steer, throttle: input.throttle, drift: input.drift || input.pendingDrift, item: input.item || input.pendingItem, boost: input.boost || input.pendingBoost, active: true, pressed: (input.pressedAt - goAt) / 1000 } : { steer: 0, throttle: false, drift: false, item: false, boost: false, active: false });
               if (input) { input.pendingDrift = false; input.pendingItem = false; input.pendingBoost = false; }
             }
+            for (const k of world.karts) if (k.bot) { if (!brains.has(k.pid)) brains.set(k.pid, Cpu.createBrain(cpuLevel)); sampled.set(k.pid, Cpu.think(world, k, brains.get(k.pid), 1 / 60)); }
             Sim.step(world, sampled, 1 / 60);
             if (world.finished) { phase = 'results'; stopLoop(); api.setEvent('Partida encerrada! Veja o resultado na TV.'); publish(); return; }
           }
@@ -67,7 +95,7 @@ module.exports = {
     }
     function setupAgain() {
       stopLoop(); phase = 'setup'; world = null; error = ''; countdown = 3;
-      matchId = crypto.randomUUID(); tvReady = false;
+      matchId = crypto.randomUUID(); tvReady = false; cpus = []; brains.clear(); previewTrack();
       for (const p of roster) p.ready = false;
     }
     return {
@@ -85,8 +113,11 @@ module.exports = {
         }
         if (!p) return;
         if (msg.t === 'kart-mode' && host && ['race', 'battle'].includes(msg.mode)) {
-          mode = msg.mode; for (const x of roster) x.ready = false;
+          mode = msg.mode; previewTrack(); for (const x of roster) x.ready = false;
         }
+        if (msg.t === 'kart-track' && host && validTrack(mode, msg.id)) { choice[mode] = msg.id; previewTrack(); }
+        if (msg.t === 'kart-cpus' && host && Number.isInteger(msg.n) && msg.n >= 0 && msg.n <= 3) cpuCount = msg.n;
+        if (msg.t === 'kart-level' && host && Number.isInteger(msg.n) && Cpu.LEVELS[msg.n]) cpuLevel = msg.n;
         if (msg.t === 'kart-select') {
           if (Number.isInteger(msg.driver) && msg.driver >= 0 && msg.driver < DRIVERS.length) p.driver = msg.driver;
           if (Number.isInteger(msg.kart) && msg.kart >= 0 && msg.kart < KARTS.length) p.kart = msg.kart;
@@ -94,7 +125,7 @@ module.exports = {
         }
         if (msg.t === 'kart-ready') p.ready = !p.ready;
         if (msg.t === 'kart-start' && host && canStart()) {
-          syncNames(); world = Sim.createMatch(roster, mode); phase = 'loading'; phaseClock = 0; startLoop();
+          syncNames(); drawTrack(); makeCpus(); world = Sim.createMatch(roster.concat(cpus), mode, track); phase = 'loading'; phaseClock = 0; startLoop();
         }
       },
       tvAction(msg) {
@@ -109,6 +140,7 @@ module.exports = {
         inputs.set(player.pid, {
           at: now(), steer: Math.max(-1, Math.min(1, msg.steer)), throttle: msg.throttle === true, drift: msg.drift === true,
           item: msg.item === true, boost: msg.boost === true, active: msg.active === true,
+          pressedAt: msg.throttle === true ? (old && old.throttle ? old.pressedAt : now()) : 0,
           pendingDrift: !!(old && old.pendingDrift) || (msg.drift === true && !(old && old.drift)),
           pendingItem: !!(old && old.pendingItem) || (msg.item === true && !(old && old.item)),
           pendingBoost: !!(old && old.pendingBoost) || (msg.boost === true && !(old && old.boost)),
@@ -120,7 +152,8 @@ module.exports = {
         const mine = world && me ? world.karts.find(p => p.pid === me.pid) : null;
         // Cada celular recebe só o próprio inventário. A TV recebe os itens para desenhar o HUD da corrida.
         if (snapshot && type !== 'tv') for (const p of snapshot.karts) delete p.item;
-        return { phase, mode, matchId, hostPid: roster[0] ? roster[0].pid : null, roster: roster.map(p => ({ ...p })), canStart: canStart(), tvReady, countdown, error,
+        return { phase, mode, matchId, hostPid: roster[0] ? roster[0].pid : null, roster: roster.map(p => ({ ...p })), cpus: cpus.map(p => ({ ...p })), cpuCount, cpuLevel, levels: Cpu.LEVELS.map(l => l.name),
+          tracks: TRACKS[mode], trackChoice: choice[mode], track, trackName: W.map(track).name, canStart: canStart(), tvReady, countdown, error,
           drivers: DRIVERS, karts: KARTS, world: snapshot,
           private: type === 'phone' && mine ? { item: mine.item, boostCooldown: mine.boostCooldown, driftCharge: mine.driftCharge, hp: mine.hp, respawn: mine.respawn, boost: mine.boost, hit: Math.max(mine.lastHit, mine.bump) } : null };
       },
@@ -144,13 +177,17 @@ module.exports = {
         }
         inputs.delete(oldPid); inputs.delete(newPid);
       },
-      serialize() { return { version: 1, mode, roster, phase: phase === 'results' ? phase : 'setup', world: phase === 'results' ? world : null }; },
+      serialize() { return { version: 1, mode, roster, cpus, cpuCount, cpuLevel, choice, track, phase: phase === 'results' ? phase : 'setup', world: phase === 'results' ? world : null }; },
       restore(data) {
         setupAgain();
         if (data.version !== 1) { roster = api.players.slice(0, 4).map(entrant); return; }
         mode = data.mode === 'battle' ? 'battle' : 'race';
+        if (Number.isInteger(data.cpuCount)) cpuCount = Math.max(0, Math.min(3, data.cpuCount));
+        if (Cpu.LEVELS[data.cpuLevel]) cpuLevel = data.cpuLevel;
+        for (const m of ['race', 'battle']) if (data.choice && validTrack(m, data.choice[m])) choice[m] = data.choice[m];
+        previewTrack();
         roster = (data.roster || []).filter(p => api.byPid(p.pid)).slice(0, 4).map(p => ({ ...p, ready: false }));
-        if (data.phase === 'results' && data.world) { phase = 'results'; world = data.world; }
+        if (data.phase === 'results' && data.world) { phase = 'results'; world = data.world; cpus = data.cpus || []; track = W.map(world.map || mode).id; }
         else error = 'Servidor reiniciado. Os pilotos foram mantidos; preparem uma nova largada.';
       },
       destroy() { disposed = true; stopLoop(); },

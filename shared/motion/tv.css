@@ -1,0 +1,24 @@
+/* TV dos jogos de movimento (shared/motion/tv.js). Usa também as classes bt-* de shared/bash/tv.css.
+   TV da sala = Chrome 47: sem var(), grid, gap, inset nem clamp. 1rem = 1% da largura da tela. */
+body.motion-tv #tv { padding:0; }
+body.motion-tv #side { display:none; }
+body.motion-tv #stage { width:100%; height:100vh; }
+#motion-stage { position:relative; width:100%; height:100%; overflow:hidden; background:#0f0f14; }
+#motion-canvas { display:block; width:100%; height:100%; }
+#motion-overlay { position:absolute; z-index:2; top:0; left:0; right:0; bottom:0; pointer-events:none; display:-webkit-box; display:-webkit-flex; display:flex; -webkit-box-align:center; -webkit-align-items:center; align-items:center; -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center; }
+#motion-overlay:empty { display:none; }
+.mt-grip { margin-top:1.1rem; display:-webkit-box; display:-webkit-flex; display:flex; -webkit-box-align:center; -webkit-align-items:center; align-items:center; -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center; font-size:1.6rem; font-weight:800; text-align:left; line-height:1.25; }
+.mt-grip svg { width:7rem; height:7rem; margin-right:1.4rem; -webkit-flex:none; flex:none; }
+.mt-ready { width:62rem; padding:2rem 2.4rem; background:#f1f0ea; border:.3rem solid #0f0f14; box-shadow:.8rem .8rem 0 #0f0f14; color:#0f0f14; text-align:center; }
+.mt-ready h2 { font-size:3.4rem; font-stretch:125%; text-transform:uppercase; }
+.mt-ready .mt-grip { font-size:2.1rem; }
+.mt-ready .mt-grip svg { width:15rem; height:15rem; margin-right:2rem; }
+.mt-ready .bt-chip { opacity:.45; }
+.mt-ready .bt-chip.ok { opacity:1; }
+.mt-ready .bt-chip i { font-style:normal; margin-left:.7rem; font-family:'JetBrains Mono',monospace; font-size:1.1rem; vertical-align:middle; }
+.bt-pod small.big { font-family:'Archivo',sans-serif; font-weight:900; font-size:1.7rem; }
+.bt-podium.many .bt-pod { width:10rem; margin:0 .35rem; padding:.9rem .4rem; }
+.bt-podium.many .bt-pod.champ { width:14rem; padding-top:2.2rem; }
+.bt-podium.many .bt-pod .avatar { width:5rem !important; height:5rem !important; }
+.bt-podium.many .bt-pod b { font-size:1.25rem; }
+.bt-podium.many .bt-pod small.big { font-size:1.2rem; }

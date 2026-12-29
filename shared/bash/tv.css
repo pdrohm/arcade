@@ -7,35 +7,52 @@ body.bash-tv #stage { width:100%; height:100vh; }
 #bash-canvas { display:block; width:100%; height:100%; }
 #bash-overlay { position:absolute; z-index:2; top:0; left:0; right:0; bottom:0; pointer-events:none; display:-webkit-box; display:-webkit-flex; display:flex; -webkit-box-align:center; -webkit-align-items:center; align-items:center; -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center; }
 #bash-overlay:empty { display:none; }
-.bt-card { width:66rem; padding:2rem 2.4rem; background:#f1f0ea; border:.3rem solid #0f0f14; color:#0f0f14; text-align:center; box-shadow:.8rem .8rem 0 #0f0f14; }
-.bt-logo { display:inline-block; font-family:'Archivo',sans-serif; font-weight:900; font-stretch:125%; font-size:5rem; line-height:.9; text-transform:uppercase; color:#0f0f14; border:.25rem solid #0f0f14; box-shadow:.5rem .5rem 0 #0f0f14; padding:.9rem 1.8rem .7rem; background-image:radial-gradient(rgba(15,15,20,.18) 2px, transparent 2.1px); background-size:16px 16px; }
+.bt-card { width:66rem; padding:1.4rem 2.2rem; background:#f1f0ea; border:.3rem solid #0f0f14; color:#0f0f14; text-align:center; box-shadow:.8rem .8rem 0 #0f0f14; }
+.bt-logo { display:inline-block; font-family:'Archivo',sans-serif; font-weight:900; font-stretch:125%; font-size:4.2rem; line-height:.9; text-transform:uppercase; color:#0f0f14; border:.25rem solid #0f0f14; box-shadow:.5rem .5rem 0 #0f0f14; padding:.9rem 1.8rem .7rem; background-image:radial-gradient(rgba(15,15,20,.18) 2px, transparent 2.1px); background-size:16px 16px; }
 .bt-logo.small { font-size:3rem; }
-.bt-levels { margin-top:1.4rem; }
+.bt-levels { margin-top:1rem; }
 .bt-lv { display:inline-block; margin:.25rem; padding:.45rem .9rem; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:1.2rem; letter-spacing:.04em; text-transform:uppercase; border:.18rem solid #0f0f14; background:#fff; color:#55555e; }
 .bt-lv.on { background:#ffce1f; color:#0f0f14; box-shadow:.25rem .25rem 0 #0f0f14; }
-.bt-level { margin-top:1.2rem; padding:1rem 1.4rem; background:#fff; border:.2rem solid #0f0f14; text-align:left; }
+.bt-level { margin-top:.8rem; padding:.8rem 1.4rem; background:#fff; border:.2rem solid #0f0f14; text-align:left; }
 .bt-level h2 { font-size:2.4rem; font-stretch:125%; text-transform:uppercase; }
 .bt-level p { margin-top:.3rem; font-size:1.45rem; font-weight:700; color:#3a3a42; }
 .bt-level ul { margin:.6rem 0 0; padding-left:2rem; }
 .bt-level li { font-size:1.3rem; font-weight:600; line-height:1.4; }
-.bt-keys { margin-top:1.1rem; font-size:1.3rem; }
+.bt-keys { margin-top:.9rem; font-size:1.3rem; }
 .bt-keys b { margin-right:1.4rem; font-weight:800; vertical-align:middle; }
 .bt-key { display:inline-block; min-width:2.6rem; height:2.6rem; line-height:2.3rem; margin-right:.4rem; border-radius:50%; border:.18rem solid #0f0f14; font-family:'Archivo',sans-serif; font-weight:900; font-size:1.3rem; vertical-align:middle; background:#fff; }
 .bt-key.stick { background:#e4e2d9; }
 .bt-key.ka { background:#35d07f; } .bt-key.kb { background:#3db4f2; } .bt-key.kc { background:#ffce1f; }
-.bt-chips { margin-top:1.1rem; }
+.bt-chips { margin-top:.8rem; white-space:nowrap; }
+.bt-team { display:inline-block; padding:.35rem .5rem .45rem; border:.2rem solid #0f0f14; vertical-align:middle; max-width:29rem; overflow:hidden; }
+.bt-team > b { display:block; font-size:1.3rem; font-weight:900; font-stretch:115%; text-transform:uppercase; }
+.bt-team .bt-chip { margin:.2rem; font-size:1.25rem; max-width:13.4rem; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+.bt-vs { margin:0 .8rem; font-size:2.6rem; font-weight:900; vertical-align:middle; }
 .bt-chip { display:inline-block; margin:.3rem; padding:.25rem 1rem .25rem .3rem; border:.18rem solid #0f0f14; box-shadow:.25rem .25rem 0 #0f0f14; font-weight:900; font-size:1.4rem; white-space:nowrap; color:#0f0f14; }
 .bt-chip .avatar { width:2.6rem !important; height:2.6rem !important; margin-right:.5rem; background:#fff; border:.12rem solid #0f0f14; vertical-align:middle; }
 .bt-chip b { vertical-align:middle; }
 .bt-chip.cpu { background:#e4e2d9; padding-left:1rem; color:#55555e; }
-.bt-hint { display:inline-block; margin-top:1.2rem; padding:.45rem .9rem; background:#0f0f14; color:#ffce1f; font-family:'JetBrains Mono',monospace; font-weight:700; letter-spacing:.05em; font-size:1.2rem; text-transform:uppercase; }
+.bt-hint { display:inline-block; margin-top:.9rem; padding:.45rem .9rem; background:#0f0f14; color:#ffce1f; font-family:'JetBrains Mono',monospace; font-weight:700; letter-spacing:.05em; font-size:1.2rem; text-transform:uppercase; }
 .bt-results { text-align:center; }
-.bt-podium { margin-top:2rem; display:-webkit-box; display:-webkit-flex; display:flex; -webkit-box-align:end; -webkit-align-items:flex-end; align-items:flex-end; -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center; }
+.bt-podium { margin-top:4rem; display:-webkit-box; display:-webkit-flex; display:flex; -webkit-box-align:end; -webkit-align-items:flex-end; align-items:flex-end; -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center; }
 .bt-pod { position:relative; width:14rem; margin:0 .8rem; padding:1.2rem .8rem; border:.25rem solid #0f0f14; box-shadow:.5rem .5rem 0 #0f0f14; color:#0f0f14; }
 .bt-pod.champ { width:20rem; padding-top:2.6rem; }
 .bt-pod .avatar { display:block; margin:0 auto; background:#fff; border:.15rem solid #0f0f14; width:7rem !important; height:7rem !important; }
 .bt-pod.champ .avatar { width:11rem !important; height:11rem !important; }
-.bt-pod b { display:block; margin-top:.8rem; font-size:1.8rem; font-weight:900; font-stretch:115%; text-transform:uppercase; }
-.bt-pod.champ b { font-size:2.6rem; }
-.bt-pod small { display:block; margin-top:.3rem; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:1.2rem; }
-.bt-cup { position:absolute; top:-2.6rem; left:0; right:0; font-size:4rem; line-height:1; }
+.bt-pod b { display:block; margin-top:.8rem; font-size:1.8rem; font-weight:900; font-stretch:115%; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bt-pod.champ b { font-size:2.3rem; }
+.bt-pod small { display:block; margin-top:.3rem; font-weight:700; font-size:1.5rem; }
+.bt-cup { position:absolute; top:-3.2rem; left:0; right:0; font-size:4rem; line-height:1; }
+.bt-pod.duo { width:26rem; }
+.bt-pod.duo.champ { width:32rem; }
+.bt-pod.duo em { display:block; margin-top:.3rem; font-style:normal; font-size:1.5rem; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bt-pair .avatar { display:inline-block !important; margin:0 .4rem; vertical-align:bottom; }
+.bt-prizes { margin-top:1.8rem; white-space:nowrap; }
+.bt-prize { display:inline-block; margin:0 .6rem; padding:.7rem 1.2rem .7rem .7rem; background:#f1f0ea; border:.2rem solid #0f0f14; box-shadow:.4rem .4rem 0 #0f0f14; color:#0f0f14; text-align:left; }
+.bt-prize i, .bt-prize div { display:inline-block; vertical-align:middle; }
+.bt-prize i { margin-right:.8rem; border:.15rem solid #0f0f14; line-height:0; }
+.bt-prize i .avatar { width:4.6rem !important; height:4.6rem !important; }
+.bt-prize b, .bt-prize span, .bt-prize small { display:block; }
+.bt-prize b { font-size:1.8rem; font-weight:900; font-stretch:115%; text-transform:uppercase; line-height:1.05; }
+.bt-prize span { font-size:1.35rem; font-weight:800; }
+.bt-prize small { font-weight:700; font-size:1.45rem; color:#3a3a42; }

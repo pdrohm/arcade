@@ -123,3 +123,73 @@ test('sem TV aberta a partida volta para a preparação com aviso', { timeout: 1
   assert.match(g.view(null, 'tv').error, /TV/);
   g.destroy();
 });
+
+// ---------- duplas, sorteio e prêmios ----------
+// Simulação que anota o que recebeu; o teste encerra a rodada pondo world.result.
+const made = [];
+const Sim2 = Object.assign({}, Sim, {
+  awards: [{ id: 'caixas', t: 'Caixeiro', s: '{n} caixas', s1: '1 caixa' }, { id: 'tombos', t: 'Tombo', s: '{n} tombos' }, { id: 'nada', t: 'Nada', s: '{n} nadas' }],
+  create(ents, opts) { const w = { time: 0, fx: [], ents, opts, stats: ents.map(() => ({})) }; made.push(w); return w; },
+  step(w) { w.time += 1 / 60; },
+});
+const ready = g => g.tvAction({ t: 'bash-tv-ready', matchId: g.view(null, 'tv').matchId });
+
+test('duplas: só o primeiro escolhe, trocar dupla, CPU completa, troféu para os dois e salvamento', { timeout: 40000 }, async () => {
+  const mod = bashGame({ id: 't', name: 'Teste' }, Sim2);
+  const players = [P('a', 'Ana', 'roxo'), P('b', 'Bia', 'ciano')];
+  const api = fakeApi(players), g = mod.create(api); g.start();
+  const tv = () => g.view(null, 'tv');
+  g.action(players[1], { t: 'bash-duo', on: true }); assert.equal(tv().duo, false, 'Bia não manda nas regras');
+  g.action(players[0], { t: 'bash-swap' }); assert.equal(tv().swap, 0, 'sem duplas não há o que trocar');
+  g.action(players[0], { t: 'bash-cpu', on: false }); g.action(players[0], { t: 'bash-duo', on: true });
+  assert.equal(tv().cpu, true, 'em duplas a CPU completa as vagas');
+  const pairs = [];
+  for (let i = 0; i < 3; i++) { pairs.push(tv().teams[0].slots.join()); g.action(players[0], { t: 'bash-swap' }); }
+  assert.deepEqual(pairs, ['0,1', '0,2', '0,3']); assert.equal(tv().teams[0].slots.join(), '0,1', 'dá a volta');
+  g.action(players[0], { t: 'bash-swap' });
+  const saved = g.serialize(); assert.equal(saved.duo, true); assert.equal(saved.swap, 1);
+  g.action(players[0], { t: 'bash-target', n: 1 }); g.action(players[0], { t: 'bash-start' });
+  assert.deepEqual(tv().seats.map(s => s.team), [0, 1, 0, 1]);
+  assert.deepEqual(made[made.length - 1].ents.map(e => e.team), [0, 1, 0, 1], 'a simulação recebe a dupla');
+  ready(g);
+  await until(() => tv().phase === 'countdown'); assert.equal(tv().intro, true, 'cartão da arena antes do 3-2-1');
+  await until(() => tv().phase === 'playing'); assert.equal(tv().intro, false);
+  const w = made[made.length - 1];
+  w.stats[0].caixas = 5; w.stats[0].tombos = 4; w.stats[1].tombos = 4; w.stats[3].caixas = 2;
+  w.result = { winners: [2], order: [2, 0, 1, 3] };   // mesmo que venha só um, vence a dupla
+  await until(() => tv().phase === 'roundEnd');
+  assert.deepEqual(tv().roundWinners, [0, 2]); assert.deepEqual(tv().seats.map(s => s.wins), [1, 0, 1, 0]);
+  await until(() => tv().phase === 'results');
+  assert.deepEqual(tv().champions, [0, 2]); assert.match(api.event, /Dupla Azul \(Ana e /);
+  assert.deepEqual(tv().awards, [{ slot: 0, t: 'Caixeiro', s: '5 caixas' }, { slot: 1, t: 'Tombo', s: '4 tombos' }], 'empate vai para quem ainda não tem prêmio; prêmio zerado não aparece');
+  g.destroy();
+  const g2 = mod.create(fakeApi(players)); g2.restore(saved);
+  assert.equal(g2.view(null, 'tv').duo, true); assert.equal(g2.view(null, 'tv').swap, 1);
+  g2.destroy();
+});
+
+test('sorteio: outra arena a cada rodada, nunca a mesma em seguida; prêmios somam as rodadas', { timeout: 60000 }, async () => {
+  const mod = bashGame({ id: 't', name: 'Teste' }, Sim2);
+  const players = [P('a', 'Ana', 'roxo')], g = mod.create(fakeApi(players)); g.start();
+  const tv = () => g.view(null, 'tv');
+  assert.equal(tv().levels.length, 3); assert.equal(tv().levels[2].id, 'mix');
+  g.action(players[0], { t: 'bash-level', level: 2 }); assert.equal(tv().level, 2); assert.equal(tv().mix, true);
+  g.action(players[0], { t: 'bash-target', n: 2 });
+  const from = made.length;
+  g.action(players[0], { t: 'bash-start' }); ready(g);
+  for (const [n, winner] of [[1, 0], [2, 1], [3, 0]]) {
+    await until(() => tv().phase === 'playing' && tv().roundNo === n, 12000);
+    const w = made[made.length - 1];
+    assert.equal(tv().levels[tv().level].id, w.opts.level, 'a TV mostra a arena da rodada');
+    if (n === 2) w.stats[2].caixas = 1;
+    w.result = { winners: [winner], order: [winner] };
+    await until(() => tv().phase !== 'playing');
+  }
+  const lv = made.slice(from).map(w => w.opts.level);
+  assert.equal(lv.length, 3); assert.ok(lv.every(l => l === 'um' || l === 'dois'), 'a simulação nunca recebe "mix"');
+  assert.ok(lv[0] !== lv[1] && lv[1] !== lv[2], lv.join());
+  await until(() => tv().phase === 'results');
+  assert.deepEqual(tv().awards, [{ slot: 2, t: 'Caixeiro', s: '1 caixa' }], 'singular');
+  assert.equal(tv().level, 2, 'a escolha continua no sorteio');
+  g.destroy();
+});

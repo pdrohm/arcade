@@ -24,6 +24,15 @@
 .ks-mode.sel small{color:var(--ink)}
 .ks-mode.sel::after,.ks-choice.sel::after{content:"✓";position:absolute;top:-11px;right:-9px;width:26px;height:26px;background:var(--mint);border:3px solid var(--ink);font-size:14px;font-weight:900;line-height:20px;text-align:center;color:var(--ink)}
 .ks-mode:disabled{cursor:default}.ks-mode:disabled:not(.sel){opacity:.6}
+.ks-chips{display:grid;gap:10px}.ks-chips.two{grid-template-columns:1fr 1fr}.ks-chips.three{grid-template-columns:repeat(3,1fr);margin-top:10px}.ks-chips.four{grid-template-columns:repeat(4,1fr)}
+.ks-chips.two .ks-chip:last-child:nth-child(odd){grid-column:1/-1}
+.ks-chip{min-height:48px;min-width:0;padding:8px 6px;border:3px solid var(--ink);background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--ink);font-weight:900;font-size:14px;line-height:1.1}
+.ks-chip.sel{background:var(--sun);transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.ks-picked{margin:0;font-weight:700;font-size:15px}
+.ks-switch{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:3px solid var(--ink);background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:15px;text-align:left}.ks-switch b{font-weight:900}
+.ks-knob{flex:none;position:relative;width:50px;height:28px;border:3px solid var(--ink);background:var(--sunk)}.ks-knob::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;background:var(--ink)}
+.ks-switch.on{background:var(--sun)}.ks-switch.on .ks-knob{background:var(--mint)}.ks-switch.on .ks-knob::after{left:auto;right:2px}
+.ks-tilt{margin:10px 0 0;font-weight:700;font-size:14px;line-height:1.35;color:var(--mut)}.ks-tilt.bad{padding:8px 10px;border:3px solid var(--ink);background:var(--coral);color:var(--ink)}
 .ks-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .ks-choice{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:10px 4px 8px;border:3px solid var(--ink);background:var(--card);box-shadow:4px 4px 0 var(--ink);transition:transform .06s,box-shadow .06s}
 .ks-choice:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
@@ -57,7 +66,7 @@
 .ks-card p{margin:0;font-size:15px;font-weight:600;color:var(--mut);line-height:1.4}
 .ks-podium{display:flex;flex-direction:column;gap:10px}
 .ks-place{display:flex;align-items:center;padding:7px 10px 7px 7px;border:3px solid var(--ink);background:var(--card);font-weight:900}
-.ks-place .ks-n{flex:none;width:42px;height:42px;border:3px solid var(--ink);background:var(--sunk);display:flex;align-items:center;justify-content:center;font:700 20px/1 'Pixelify Sans',monospace;margin-right:8px}
+.ks-place .ks-n{flex:none;width:42px;height:42px;border:3px solid var(--ink);background:var(--sunk);display:flex;align-items:center;justify-content:center;font:900 17px/1 'Archivo',sans-serif;font-stretch:125%;margin-right:8px}
 .ks-place.p1 .ks-n{background:var(--sun)}.ks-place.p2 .ks-n{background:var(--sky)}.ks-place.p3 .ks-n{background:var(--pink)}
 .ks-place.p1{box-shadow:4px 4px 0 var(--ink)}
 .ks-place .ks-portrait{flex:none;width:36px;height:36px;margin-right:8px;border:2px solid var(--ink);overflow:hidden}
@@ -65,7 +74,7 @@
 .ks-roster .avatar,.ks-place .avatar,.kart-player .avatar{margin-right:8px}
 .kart-player .avatar{margin-left:-2px;margin-right:5px}
 .ks-place b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-stretch:112%;text-transform:uppercase}
-.ks-place small{flex:none;font:700 16px/1 'Pixelify Sans',monospace;color:var(--ink);margin-left:8px}
+.ks-place small{flex:none;font:900 15px/1 'Archivo',sans-serif;color:var(--ink);margin-left:8px}
 .ks-place.me{background:#fff4c2}
 /* ---------- controle retrô (partida em andamento) ---------- */
 body.kart-driving{overflow:hidden;overscroll-behavior:none}
@@ -80,7 +89,7 @@ body.kart-driving #app>.head,body.kart-driving #app>.btn.ghost{display:none}
 .kart-player .ks-portrait{flex:none;width:24px;height:24px;margin-right:7px;border-radius:0;border:2px solid var(--pixel);overflow:hidden}
 .kart-player .ks-portrait .ki{transform:scale(1.15) translateY(4%)}
 .kart-player i{flex:none;width:9px;height:9px;margin-left:8px;background:var(--player-color);border:2px solid var(--pixel)}
-.kart-status-screen{flex:1;min-width:0;text-align:center;font:700 17px/1 'Pixelify Sans',monospace;letter-spacing:.06em;text-transform:uppercase;color:#35d07f;background:var(--lcd);border:2px solid var(--edge);padding:5px 8px;box-shadow:inset 2px 2px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kart-status-screen{flex:1;min-width:0;text-align:center;font:700 15px/1 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;color:#35d07f;background:var(--lcd);border:2px solid var(--edge);padding:5px 8px;box-shadow:inset 2px 2px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kart-controller-header button{flex:none;width:42px;height:31px;margin-left:auto;color:var(--pixel);border:2px solid var(--pixel);border-radius:0;background:#fff;font:19px system-ui;box-shadow:3px 3px 0 #35d07f}
 .kart-console{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.48fr) minmax(0,1fr);align-items:center;gap:clamp(10px,3vw,44px);min-height:0;padding:12px 0 2px}
 .kart-stick-area{display:flex;min-width:0;min-height:0;align-items:center;justify-content:center;flex-direction:column;gap:7px}
@@ -112,6 +121,18 @@ body.kart-driving #app>.head,body.kart-driving #app>.btn.ghost{display:none}
 .kart-item.empty{filter:saturate(.35)}.kart-item.empty.held{filter:saturate(.35) brightness(.85)}
 .kart-boost.cooldown{filter:grayscale(.8);color:#55555e}.kart-boost.cooldown.held{filter:grayscale(.8) brightness(.85)}
 .kart-help{margin:0;text-align:center;font-size:10px;font-weight:700;letter-spacing:.12em;color:#8a8a92;align-self:end}
+/* Volante por inclinação: B grande à esquerda; no meio, o volante que gira junto e o botão de centralizar. */
+.kart-controller.tilt .kart-stick-well{display:none}
+.kart-tilt-drift{--charge:0;--face:#ffce1f;width:min(25vw,52dvh,220px);height:min(25vw,52dvh,220px);font-size:clamp(34px,7vw,60px)}
+.kart-tilt-drift>*{position:relative;z-index:1}.kart-tilt-drift .kart-drift-fill{position:absolute;z-index:0}.kart-tilt-drift small{font-size:10px}
+.kart-tilt-drift.charged{outline:5px solid #3db4f2;outline-offset:3px}.kart-tilt-drift.charged .kart-drift-fill{background:#3db4f2}
+.kart-wheel-box{display:flex;flex-direction:column;align-items:center;gap:10px}
+.kart-wheel-view{position:relative;width:min(13vw,24dvh);height:min(13vw,24dvh);border:7px solid #f1f0ea;border-radius:50%;box-shadow:0 0 0 3px var(--pixel),inset 0 0 0 3px var(--pixel)}
+.kart-wheel-view::before{content:"";position:absolute;left:0;right:0;top:50%;height:7px;margin-top:-3px;background:#f1f0ea}
+.kart-wheel-view::after{content:"";position:absolute;left:50%;top:50%;bottom:0;width:7px;margin-left:-3px;background:#f1f0ea}
+.kart-wheel-view i{position:absolute;left:50%;top:-9px;width:12px;height:12px;margin-left:-6px;background:#f0443a;border:2px solid var(--pixel)}
+.kart-wheel-box [data-center]{min-height:44px;padding:0 12px;border:3px solid var(--pixel);background:#fff;color:var(--pixel);box-shadow:3px 3px 0 #35d07f;font:900 12px/1 'Archivo',sans-serif;touch-action:none}
+.kart-wheel-box [data-center]:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #35d07f}
 /* aviso curto em pé: deitado é mais confortável, mas não é obrigatório */
 .kart-tip{position:absolute;left:50%;top:max(54px,calc(env(safe-area-inset-top) + 46px));transform:translateX(-50%);z-index:4;width:min(88%,340px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 14px 12px 64px;border:3px solid var(--pixel);border-radius:0;background:#fff;color:var(--pixel);box-shadow:5px 5px 0 #35d07f;text-align:left;cursor:pointer}
 .kart-tip b{align-self:stretch;font-family:'Archivo',sans-serif;font-weight:900;font-stretch:115%;font-size:15px;text-transform:uppercase;line-height:1.1}
@@ -140,9 +161,11 @@ body.kart-driving #app>.head,body.kart-driving #app>.btn.ghost{display:none}
 .kart-stick-area{grid-column:1;grid-row:2;align-self:end}
 .kart-stick-well{padding:8px}
 .kart-stick{width:40vw;height:40vw;max-width:220px;max-height:220px}
+.kart-wheel-view{width:34vw;height:34vw;max-width:170px;max-height:170px}.kart-wheel-box{gap:16px}.kart-wheel-box [data-center]{font-size:15px;padding:0 18px}
 .kart-actions{grid-column:2;grid-row:2;align-self:end;width:46vw;height:46vw;max-width:250px;max-height:250px}
 .kart-pad{width:13vw;height:13vw;min-width:48px;min-height:48px;font-size:18px}
 .kart-throttle{width:15vw;height:15vw}
 .kart-pad small{font-size:8px}
 .kart-player{max-width:48%}
+.kart-pad.kart-tilt-drift{width:40vw;height:40vw;max-width:210px;max-height:210px;font-size:54px}.kart-pad.kart-tilt-drift small{font-size:10px}
 }

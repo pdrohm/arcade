@@ -108,7 +108,7 @@ test('room → Kart → phone inputs → exit → existing game; room and invent
   await until(() => rejoined.game && rejoined.core.gameId === 'kart');
   rejoined.send({t:'kart-mode',mode:'battle'});
   await until(() => rejoined.game.mode === 'battle');
-  for (const url of ['/games/kart/tv.js','/games/kart/phone.js','/shared/kart/world.js','/shared/kart/sprites.js','/shared/kart/render.js','/shared/kart/icons.js','/shared/kart/gamepad.js','/shared/kart/tv.css','/shared/kart/phone.css']) {
+  for (const url of ['/games/kart/tv.js','/games/kart/phone.js','/shared/kart/world.js','/shared/kart/sprites.js','/shared/kart/render.js','/shared/kart/sound.js','/shared/kart/icons.js','/shared/kart/gamepad.js','/shared/kart/tv.css','/shared/kart/phone.css']) {
     const response = await fetch(`http://127.0.0.1:${port}${url}`); assert.equal(response.status,200,url);
     assert.match(response.headers.get('content-type'),url.endsWith('.css')?/text\/css/:/javascript/);
   }
@@ -131,7 +131,8 @@ test('full 3-lap wire race and timed battle', { skip: process.env.KART_E2E !== '
   for(const [i,color] of ['roxo','ciano'].entries()) ps.push(await add({t:'join',room:'FULL',pid:'pilot'+i,name:'Pilot '+i,color}));
   ps[0].send({t:'play',id:'kart'});
   await until(()=>ps[0].game&&ps[0].game.phase==='setup');
-  async function launch(){for(const p of ps)p.send({t:'kart-ready'});await until(()=>ps[0].game.canStart);tv.send({t:'kart-tv-ready',matchId:ps[0].game.matchId});ps[0].send({t:'kart-start'});await until(()=>ps[0].game.phase==='playing');}
+  // sem CPU: aqui só interessam os dois pilotos de verdade
+  async function launch(){ps[0].send({t:'kart-cpus',n:0});for(const p of ps)p.send({t:'kart-ready'});await until(()=>ps[0].game.canStart);tv.send({t:'kart-tv-ready',matchId:ps[0].game.matchId});ps[0].send({t:'kart-start'});await until(()=>ps[0].game.phase==='playing');}
   const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   pump=setInterval(()=>{
     for(const p of ps){const g=p.game;if(!g||!g.world)continue;const k=g.world.karts.find(x=>x.pid===p.you.pid);if(!k)continue;
@@ -183,7 +184,10 @@ test('solo: um jogador abre o Kart e larga sozinho', { timeout: 30000 }, async t
   await until(() => a.game.phase === 'playing');
   await new Promise(resolve => setTimeout(resolve, 700));
   clearInterval(pump);
-  assert.equal(a.game.world.karts.length, 1);
+  // Regra nova: a CPU completa a largada (3 rivais por padrão).
+  assert.equal(a.game.world.karts.length, 4);
+  assert.equal(a.game.world.karts[0].pid, a.game.roster[0].pid);
+  assert.equal(a.game.world.karts.filter(k => k.bot).length, 3);
   assert.ok(a.game.world.karts[0].speed > 0, 'o kart solo anda');
   assert.ok(a.frames > 5, 'a TV recebe quadros');
   const matchId = a.game.matchId;

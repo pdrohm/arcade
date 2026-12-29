@@ -7,7 +7,7 @@ module.exports = require('../../shared/bash/engine')({
     'A pega uma caixa. A de novo joga para onde você olha.',
     'B pula. C dá um chute giratório e faz caixas deslizarem.',
     'TNT conta 3-2-1 e explode. Nitro verde explode ao toque.',
-    'Caixa com ? solta frutas que devolvem vida.',
-    'Quem fica de pé por último vence a rodada.',
+    'Laranja cura. Capacete aguenta uma pancada. Mola quica. A surpresa pode ajudar ou explodir.',
+    'No fim chove TNT. Quem fica de pé por último vence a rodada.',
   ],
 }, require('./sim'));
