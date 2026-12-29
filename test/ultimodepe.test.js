@@ -394,10 +394,11 @@ test('tiroteio: trocar de lugar escondido; o tiro sai do lugar novo; o destino �
   m.g.input(m.players[0], { t: 'input', matchId: v0.matchId, round: v0.round, aim: 0, mx: -4, my: 3 });   // durante o MEMORIZE: não vale
   m.tick();   // aim
   const v = m.V('p0');
-  m.g.input(m.players[1], { t: 'input', matchId: v.matchId, round: v.round, aim: Math.PI, mx: 4, my: 50 });   // longe demais: vai só até o limite
+  m.g.input(m.players[1], { t: 'input', matchId: v.matchId, round: v.round, aim: Math.PI, mx: 4, my: 50 });   // fora da cerca: vai só até ela
   assert.ok(!JSON.stringify(m.V('p0')).includes('"move":{'), 'o lugar novo de p1 não vaza para p0');
   const mv = m.V('p1').you.move;
-  assert.ok(Math.hypot(mv.x - 4, mv.y) <= S.MOVE + 1e-6);
+  assert.ok(Math.hypot(mv.x, mv.y) <= m.V('p1').radius - S.BODY * 1.5 + .01, 'o destino fica dentro da cerca');
+  assert.ok(mv.y > 5, 'anda longe (a arena inteira), não só um pedacinho');
   m.g.input(m.players[0], { t: 'input', matchId: v.matchId, round: v.round, aim: Math.PI / 2 });
   m.until('action');
   const r = m.V('p0').action;
@@ -408,6 +409,47 @@ test('tiroteio: trocar de lugar escondido; o tiro sai do lugar novo; o destino �
   m.until('result');
   const p1 = m.V('p1').bodies.find(b => b.pid === 'p1');
   assert.deepEqual([p1.x, p1.y], [mv.x, mv.y]);
+});
+
+test('tiroteio: dá para andar até o outro lado da arena', () => {
+  const R = 11, lim = R - S.BODY * 1.5;
+  const from = { x: -lim + .5, y: 0 };
+  const to = S.clampMove(from, { x: lim - .5, y: 0 }, R);
+  assert.deepEqual(to, { x: lim - .5, y: 0 }, 'atravessa a arena inteira');
+  const far = S.clampMove(from, { x: 0, y: 99 }, R);
+  assert.ok(Math.abs(Math.hypot(far.x, far.y) - lim) < .02, 'fora da cerca para na cerca');
+  assert.equal(S.clampMove(from, { x: 'x', y: 0 }, R), null);
+  // a corrida longa tem tempo para ser vista, e o tiro sai do lugar novo
+  const r = S.resolve([{ pid: 'a', x: from.x, y: 0, face: 0 }, { pid: 'b', x: 0, y: 6, face: 0 }], { a: Math.PI, b: 0 }, R, rng(1), null, { a: to });
+  assert.ok(r.replay.walk > .45 && r.replay.walk <= 1.2, 'quem anda mais longe demora mais');
+  assert.ok(Math.abs(r.replay.lead - (.6 + r.replay.walk)) < 1e-6);
+  assert.ok(r.replay.shots.find(x => x.pid === 'a').x > lim - 2);
+  assert.deepEqual(r.final.find(f => f.pid === 'a').x, to.x);
+});
+
+test('tiroteio: ninguém renasce; a próxima rodada começa de onde cada um parou', () => {
+  for (const showOthers of [true, false]) {
+    const m = sala(3);
+    montar(m, 'shootout', [{ pid: 'p0', x: -6, y: 0, face: Math.PI / 2 }, { pid: 'p1', x: 6, y: 0, face: Math.PI / 2 }, { pid: 'p2', x: 0, y: 6, face: Math.PI }], { showOthers });
+    m.tick();   // aim
+    const v = m.V('p0');
+    m.g.input(m.players[0], { t: 'input', matchId: v.matchId, round: v.round, aim: -Math.PI / 2, mx: -3, my: -7 });   // anda longe, atira para cima
+    m.g.input(m.players[1], { t: 'input', matchId: v.matchId, round: v.round, aim: -Math.PI / 2 });                    // fica, atira para cima
+    m.g.input(m.players[2], { t: 'input', matchId: v.matchId, round: v.round, aim: Math.PI / 2, mx: 7, my: 4 });       // anda, atira para baixo
+    m.until('result');
+    assert.deepEqual(m.V('p0').result.out, [], 'ninguém caiu');
+    const fim = m.V(null, 'tv').bodies.map(b => [b.pid, b.x, b.y]).sort();
+    m.until('reveal');
+    assert.equal(m.V('p0').round, 2);
+    const raio = m.V('p0').radius, lim = raio - S.BODY * 1.5;
+    // mesmo lugar do fim da rodada (só a cerca, que fechou, pode empurrar para dentro)
+    const esperado = fim.map(([pid, x, y]) => { const d = Math.hypot(x, y); return d > lim ? [pid, Math.round(x / d * lim * 100) / 100, Math.round(y / d * lim * 100) / 100] : [pid, x, y]; });
+    m.until('aim');
+    const own = pid => m.V(pid).bodies.find(b => b.pid === pid);
+    for (const [pid, x, y] of esperado) assert.deepEqual([own(pid).x, own(pid).y], [x, y], pid + ' ficou onde parou (showOthers=' + showOthers + ')');
+    assert.deepEqual(esperado.find(e => e[0] === 'p1').slice(1), [6, 0]);
+    assert.ok(m.V(null, 'tv').bodies.length === 0, 'escondido: a TV não recebe posição de ninguém');
+  }
 });
 
 test('arena cresce com a turma: 8 jogadores têm mais espaço que 4', () => {
@@ -538,7 +580,7 @@ test('MEMORIZE encolhe junto com a mesa: 8 na arena dá mais tempo que 2', () =>
   assert.ok(oito <= 4200, 'nunca mais longo que o tempo fixo de antes: ' + oito + 'ms');
 });
 
-test('MEMORIZE: pinguins repetem o tabuleiro do resultado (conferida curta); tiroteio reembaralha (janela cheia)', () => {
+test('MEMORIZE: as duas variantes repetem o tabuleiro do resultado (conferida curta)', () => {
   const tempo = variant => {
     const m = sala(4);
     const pids = m.players.map(p => p.pid);
@@ -550,7 +592,6 @@ test('MEMORIZE: pinguins repetem o tabuleiro do resultado (conferida curta); tir
     return m.V('p0').phaseMs;
   };
   const peng = tempo('penguins'), tiro = tempo('shootout');
-  assert.ok(peng < tiro, `pinguins (${peng}ms) devia ser mais curto que tiroteio (${tiro}ms)`);
+  assert.equal(peng, tiro, 'ninguém renasce no tiroteio: mesmo tabuleiro, mesma conferida');
   assert.ok(peng <= 1200, 'tabuleiro repetido pede só uma conferida: ' + peng + 'ms');
-  assert.ok(tiro >= 1500, 'tabuleiro novo precisa de janela de verdade: ' + tiro + 'ms');
 });

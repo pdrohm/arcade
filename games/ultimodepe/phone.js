@@ -156,13 +156,13 @@
     // onde você está nesta rodada: o lugar novo escolhido (tiroteio) ou o de sempre
     at() { const b = ownBody(context.G); return b && this.move ? { x: this.move.x, y: this.move.y } : b; }
     world(e) { const r = this.canvas.getBoundingClientRect(); return renderer.toWorld(e.clientX - r.left, e.clientY - r.top); }
-    // Tiroteio: anda até o ponto tocado. Mesma regra do servidor: até moveMax de onde você
-    // estava, e dentro da cerca. Tocar em você mesmo volta para o lugar de sempre.
+    // Tiroteio: anda até o ponto tocado, em qualquer lugar da arena. Mesma regra do servidor:
+    // dentro da cerca (e, se um dia houver moveMax, até ele). Tocar em você mesmo fica onde está.
     walkTo(e) {
       const G = context.G, b0 = ownBody(G); if (!b0 || !renderer) return;
       const w = this.world(e);
-      let x = w.x, y = w.y; const mx = x - b0.x, my = y - b0.y, md = Math.hypot(mx, my), max = G.moveMax || 4.5;
-      if (md > max) { x = b0.x + mx / md * max; y = b0.y + my / md * max; }
+      let x = w.x, y = w.y; const mx = x - b0.x, my = y - b0.y, md = Math.hypot(mx, my), max = G.moveMax;
+      if (max && md > max) { x = b0.x + mx / md * max; y = b0.y + my / md * max; }
       const lim = G.radius - G.body * 1.5, e2 = Math.hypot(x, y);
       if (e2 > lim) { x = x / e2 * lim; y = y / e2 * lim; }
       this.move = Math.hypot(x - b0.x, y - b0.y) < .3 ? null : { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };

@@ -157,7 +157,8 @@ const penguins = {
 // ---------------------------------------------------------------------------------------------
 const S = {
   R0: 11, RMIN: 6.6, SHRINK: .92, PER: 1.0,
-  MOVE: 4.5, WALK: .45,            // escondido, cada um pode trocar de lugar até MOVE; no FOGO! corre até lá em WALK s
+  WALK: .45, WALK_MAX: 1.2,        // escondido, cada um pode ir para QUALQUER lugar da arena; no FOGO! corre até lá
+  RUN: 18,                         // velocidade da corrida: quem anda mais longe demora mais (de WALK a WALK_MAX s)
   BODY: 1.0, HIT: 1.08,            // raio do corpo (desenho) e do alvo (um tiquinho de folga)
   BULLET: 70,                      // unidades por segundo: rápido, mas dá para ver o traço
   GAP: 3.8,                        // distância mínima entre dois pistoleiros ao nascer
@@ -194,14 +195,12 @@ function toEdge(ox, oy, dx, dy, radius) {
 const shootout = {
   id: 'shootout',
   R0: S.R0, BODY: S.BODY, HIT: S.HIT, BULLET: S.BULLET,
-  reshuffles: true,                // cada rodada espalha todo mundo de novo: o MEMORIZE é informação nova
-  move: true, MOVE: S.MOVE,
-  // destino pedido pelo celular → destino válido: no máximo MOVE de onde você estava e dentro da cerca
+  reshuffles: false,               // as posições continuam de onde pararam: você anda, atira e fica ali
+  move: true, MOVE: null,          // sem limite de distância: a arena inteira (só a cerca segura)
+  // destino pedido pelo celular → destino válido: qualquer ponto dentro da cerca
   clampMove(from, to, radius) {
     let x = Number(to.x), y = Number(to.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-    let dx = x - from.x, dy = y - from.y, d = Math.hypot(dx, dy);
-    if (d > S.MOVE) { x = from.x + dx / d * S.MOVE; y = from.y + dy / d * S.MOVE; }
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1e4 || Math.abs(y) > 1e4) return null;
     const lim = radius - S.BODY * 1.5, e = Math.hypot(x, y);
     if (e > lim) { x = x / e * lim; y = y / e * lim; }
     return { x: r2(x), y: r2(y) };
@@ -213,26 +212,27 @@ const shootout = {
     return round <= 1 ? base : Math.max(base * S.RMIN / S.R0, r2(prev * S.SHRINK));
   },
   spawn(pids, radius, rnd) { return scatter(pids, radius, rnd); },
-  // Todo round cada um nasce num lugar novo: o que vale é decorar ESTA rodada.
-  // Sem MEMORIZE (keep), ninguém muda de lugar: só assim a memória da rodada anterior serve.
-  prepare(bodies, radius, round, rnd, keep) {
-    if (keep) {
-      const lim = radius - S.BODY * 1.5;
-      for (const b of bodies) { const d = Math.hypot(b.x, b.y); if (d > lim) { b.x = r2(b.x / d * lim); b.y = r2(b.y / d * lim); } }
-      return bodies;
-    }
-    return scatter(bodies.map(b => b.pid), radius, rnd);
+  // Ninguém renasce: cada um começa a rodada onde parou na anterior. A cerca fechou um pouco:
+  // quem ficou fora do novo contorno é empurrado para dentro.
+  prepare(bodies, radius) {
+    const lim = radius - S.BODY * 1.5;
+    for (const b of bodies) { const d = Math.hypot(b.x, b.y); if (d > lim) { b.x = r2(b.x / d * lim); b.y = r2(b.y / d * lim); } }
+    return bodies;
   },
   resolve(bodies0, aims, radius, rnd, powers, moves) {
     // primeiro todo mundo chega ao lugar novo; os tiros saem de lá
     const walk = {};
+    let far = 0;
     const bodies = bodies0.map(b => {
       const m = moves && moves[b.pid];
       if (!m || (m.x === b.x && m.y === b.y)) return b;
       walk[b.pid] = [b.x, b.y, m.x, m.y];
+      far = Math.max(far, Math.hypot(m.x - b.x, m.y - b.y));
       return Object.assign({}, b, { x: m.x, y: m.y });
     });
-    const lead = S.LEAD + (Object.keys(walk).length ? S.WALK : 0);
+    // a corrida dura o tempo de quem anda mais longe (todo mundo chega junto e saca junto)
+    const walkT = Object.keys(walk).length ? r3(Math.min(S.WALK_MAX, Math.max(S.WALK, far / S.RUN))) : 0;
+    const lead = S.LEAD + walkT;
     const shots = [], hitAt = {};
     for (const me of bodies) {
       const a = Number.isFinite(aims[me.pid]) ? aims[me.pid] : me.face;
@@ -253,7 +253,7 @@ const shootout = {
       return { pid: b.pid, x: b.x, y: b.y, face: s ? s.a : b.face };
     });
     const last = shots.reduce((m, s) => Math.max(m, s.len / S.BULLET), 0);
-    return { out, final, replay: { kind: 'shot', lead, walk: S.WALK, moves: walk, speed: S.BULLET, shots, hitAt, dur: r3(Math.min(.5, last) + S.TAIL) } };
+    return { out, final, replay: { kind: 'shot', lead, walk: walkT || S.WALK, moves: walk, speed: S.BULLET, shots, hitAt, dur: r3(Math.min(.5, last) + S.TAIL) } };
   },
 };
 

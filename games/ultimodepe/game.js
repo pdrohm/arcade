@@ -27,8 +27,9 @@ const ms = k => Math.max(15, Math.round(T[k] * SCALE));
 //   2. o resultado da rodada anterior já deixou o tabuleiro à vista por T.result antes daqui.
 // Daí os três tamanhos:
 //   first — 1ª rodada da partida ou desempate: ninguém viu nada ainda, ganha um respiro;
-//   full  — tabuleiro novo (o tiroteio reembaralha as posições a cada rodada);
-//   again — o mesmo tabuleiro que o resultado acabou de mostrar (pinguins): só uma conferida.
+//   full  — tabuleiro novo (variante com reshuffles: true; hoje nenhuma);
+//   again — o mesmo tabuleiro que o resultado acabou de mostrar (pinguins e tiroteio: cada um
+//           começa onde parou): só uma conferida.
 const REVEAL = { base: 700, per: 330, cap: 3200, firstExtra: 700, againPct: .45, againMin: 900 };
 function revealMs(n, kind) {
   const full = Math.min(REVEAL.cap, REVEAL.base + REVEAL.per * Math.max(2, n));
@@ -52,7 +53,7 @@ module.exports = {
       'Escolha a variante: 🐧 Pinguins (dash no gelo) ou 🤠 Tiroteio (um tiro cada).',
       'Todo mundo aparece por alguns segundos. Decore onde cada um está.',
       'Depois os outros somem. Só você se vê. Arraste o dedo para escolher a direção (e, nos pinguins, a força do dash).',
-      'No tiroteio, um toque na arena anda até ali. No 3, 2, 1 o lugar fica fixo: só dá para mirar.',
+      'No tiroteio, um toque em qualquer lugar da arena anda até ali, e você fica lá na rodada seguinte. No 3, 2, 1 o lugar fica fixo: só dá para mirar.',
       'Quer mais difícil? Desligue "mostrar todo mundo antes de cada rodada": só vale a memória.',
       'No 3, 2, 1… a ação acontece sozinha, para todos ao mesmo tempo.',
       'Pinguim que cai na água sai. Pistoleiro que leva tiro sai.',

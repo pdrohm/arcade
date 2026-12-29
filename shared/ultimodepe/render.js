@@ -547,11 +547,11 @@
     var body = null; for (var i = 0; i < G.bodies.length; i++) if (G.bodies[i].pid === me) body = G.bodies[i];
     if (!body) return;
     var ctx0 = this.ctx;
-    if (G.canMove && G.moveMax) {   // até onde dá para andar: círculo tracejado em volta de onde você estava
+    if (G.canMove) {   // tiroteio: linha tracejada de onde você estava até o lugar novo (a arena inteira vale)
       var st0 = this.P(body.x, body.y), moving = this.opts.mode && this.opts.mode() === 'move';
       ctx0.strokeStyle = moving ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)'; ctx0.lineWidth = Math.max(2, this.sc * (moving ? .14 : .08));
       if (ctx0.setLineDash) ctx0.setLineDash([this.sc * .5, this.sc * .4]);
-      oval(ctx0, st0.x, st0.y, G.moveMax * this.sc, G.moveMax * this.sc * TILT); ctx0.stroke();
+      if (G.moveMax) { oval(ctx0, st0.x, st0.y, G.moveMax * this.sc, G.moveMax * this.sc * TILT); ctx0.stroke(); }
       var to = this.ownAt(body);
       if (to !== body) { var q0 = this.P(to.x, to.y); ctx0.beginPath(); ctx0.moveTo(st0.x, st0.y); ctx0.lineTo(q0.x, q0.y); ctx0.stroke(); }
       if (ctx0.setLineDash) ctx0.setLineDash([]);
