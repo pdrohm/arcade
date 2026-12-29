@@ -327,6 +327,6 @@ module.exports = {
   private: (w, slot) => {
     const p = P(w, slot); if (p.out) return { mode: 'idle', msg: 'Você saiu da roda. Torça pelos outros!', ev: p.ev };
     const serve = w.state === 'serve' && !w.alvos && w.server === slot, mine = w.balls.some(b => b.live && b.hit === slot), run = w.roda && p.runEnd;
-    return { mode: 'swing', btn: serve ? 'Balance e saque' : mine ? 'Sua!' : run ? 'Corra! Sacuda' : 'Prepare', status: w.alvos || w.roda ? text(w, p) : w.points[p.side] + '  ×  ' + w.points[1 - p.side], msg: serve ? 'Um golpe já saca.' : '', ev: p.ev };
+    return { mode: 'swing', btn: serve ? 'Balance e saque' : mine ? 'Sua!' : run ? 'Corra! Sacuda' : 'Prepare', status: w.alvos || w.roda ? text(w, p) : w.points[p.side] + '  ×  ' + w.points[1 - p.side], msg: serve ? 'Um golpe já saca.' : '', tmsg: serve ? 'Um peteleco na tela já saca.' : '', ev: p.ev };
   },
 };

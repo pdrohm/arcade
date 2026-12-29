@@ -30,6 +30,11 @@
 //     auto: 1 | -1 (só 'throw'): também dispara sem soltar, no fim de um golpe para cima (1) ou para baixo (-1)
 //     pads: [{ id: 'l', t: '◀' }]   até 4 botões pequenos extras (id de uma letra) → inputs.keys e inputs.taps
 //     swing: true   reconhece golpes também em 'point' e 'tilt'
+//     drag: true    'point': o dedo puxa a tela quase inteira, como a corda do arco → inputs.drag
+//                   'throw': o dedo puxa a bola para baixo e soltar arremessa; swing.p = o quanto puxou (exato), não a velocidade do gesto
+//     reel: true    (só 'tilt')  girar o dedo na tela roda a manivela → inputs.spd
+//     prop: { … }   números extras só para o desenho do objeto no celular (shared/motion/props.js)
+//     tmsg: o msg de quem joga no toque (sem sensor), completo: troca o msg e a dica do modo
 //     btn: texto do botão grande; ev: { n, k }: quando n muda, o celular vibra e toca o som k
 //       (k: 'hit','good','great','bad','tick','win','pull').
 //
@@ -40,6 +45,7 @@
 //   hold, press, release: botão grande (press e release valem um passo só),
 //   pull: 0…180 graus que o celular saiu da posição em que o botão foi apertado (modos club e throw),
 //   spd: 0…1 velocidade de rotação agora (manivela, treino do golpe),
+//   drag: null ou 0…1, quanto o dedo já puxou (com drag: true). null = CPU, teclado ou nada puxando,
 //   keys: 'lr' ids dos botões pequenos apertados agora, taps: ids apertados desde o último passo,
 //   swing: null ou { p: 0…1 força, x, y: direção na tela (vetor de tamanho 1, y+ = cima), tw: -1…1 torção do pulso } (um passo só),
 // }
@@ -54,7 +60,7 @@ const BOT_COLORS = ['#f97316', '#22d3ee', '#a3e635', '#f472b6', '#facc15', '#60a
 const BOT_NAMES = ['Tatu', 'Jacaré', 'Quati', 'Capivara', 'Tucano', 'Mico', 'Lontra', 'Gambá'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, a, b) : 0);
-const REST = () => ({ on: false, touch: false, yaw: 0, pitch: 0, roll: 0, ax: 0, ay: 0, hold: false, press: false, release: false, pull: 0, spd: 0, keys: '', taps: '', swing: null });
+const REST = () => ({ on: false, touch: false, yaw: 0, pitch: 0, roll: 0, ax: 0, ay: 0, hold: false, press: false, release: false, pull: 0, spd: 0, drag: null, keys: '', taps: '', swing: null });
 
 const DEMO = process.env.MOTION_DEMO === '1';   // test/motion-shot.js: a CPU joga por todo mundo
 
@@ -62,7 +68,7 @@ module.exports = function motionGame(meta, Sim) {
   const SEATS = Sim.seats || 4, CPU = Object.assign({ min: 0, max: SEATS - 1, def: 0 }, Sim.cpu || {}), LEN = Sim.length || null;
   const FRAME = 1000 / (Sim.hz || 60);
   return {
-    meta: Object.assign({ category: 'movimento', minPlayers: 1, maxPlayers: SEATS, spectators: true }, meta),
+    meta: Object.assign({ category: 'movimento', control: 'movimento', minPlayers: 1, maxPlayers: SEATS, spectators: true }, meta),
     sim: Sim,
     create(api) {
       let phase = 'setup', matchId = crypto.randomUUID(), error = '';
@@ -246,7 +252,7 @@ module.exports = function motionGame(meta, Sim) {
           s.at = now(); s.active = msg.on === 1;
           s.v = {
             touch: msg.tc === 1, yaw: num(msg.y, -180, 180), pitch: num(msg.p, -90, 90), roll: num(msg.r, -180, 180),
-            ax: num(msg.ax, -1, 1), ay: num(msg.ay, -1, 1), pull: num(msg.u, 0, 180), spd: num(msg.w, 0, 1),
+            ax: num(msg.ax, -1, 1), ay: num(msg.ay, -1, 1), pull: num(msg.u, 0, 180), spd: num(msg.w, 0, 1), drag: typeof msg.d === 'number' && Number.isFinite(msg.d) ? clamp(msg.d, 0, 1) : null,
           };
           if (hold && !was) s.press = true;
           if (!hold && was) s.release = true;

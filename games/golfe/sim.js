@@ -401,9 +401,9 @@ function private_(w, slot) {
   if (w.ph !== 'aim') { o.big = 'Olhe a bola!'; return o; }
   const aimTouch = p.touch && !w.lock;
   o.mode = aimTouch ? 'point' : 'club'; o.btn = aimTouch ? 'Mirei!' : 'Segure e bata';
-  o.msg = aimTouch ? 'Depois toque em MIREI.' : p.touch ? '' : 'Vire o celular para mirar. Segure, leve para trás e bata.';
+  o.msg = aimTouch ? 'Depois toque em MIREI.' : p.touch ? '' : 'Vire o celular para mirar. Segure, leve para trás e bata.'; if (aimTouch) o.tmsg = 'Arraste para mirar. Depois toque em MIREI.';
   o.status = (w.soft ? 'Putter' : CLUBS[w.club].n) + ' · ' + meters(w.H.mini ? left(w, p) : w.td) + (LIE[p.lie] && !w.H.mini ? ' · ' + LIE[p.lie] : '');
-  o.bar = Math.min(1, w.meter / 1.25); if (p.touch) o.pads = [{ id: 'l', t: '◀' }, { id: 'r', t: '▶' }];
+  o.bar = r2(Math.min(1, w.meter / 1.25)); o.prop = { g: r2(Math.min(1, w.tg / 1.25)) }; if (p.touch) o.pads = [{ id: 'l', t: '◀' }, { id: 'r', t: '▶' }];
   return o;
 }
 

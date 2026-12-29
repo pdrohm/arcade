@@ -291,6 +291,6 @@ module.exports = {
     const p = w.ps[slot], push = w.level === 'coleta' || w.level === 'movel';
     if (w.st === 'end') return { mode: 'idle', msg: w.round < w.rounds ? 'Já vem o próximo.' : 'Olhe o resultado na TV.', ev: p.ev };
     if (p.done) return { mode: 'idle', msg: 'Você chegou!', ev: p.ev };
-    return { mode: 'tilt', btn: push ? (p.dash ? 'Carregando…' : 'Empurrão') : '', status: text(w, p), msg: push ? 'Olhe para a TV. Toque para dar um empurrão.' : w.level === 'equilibrio' && w.ps.length > 1 ? 'Olhe para a TV. A bola segue a média de todos.' : 'Olhe para a TV. O celular é o tabuleiro.', ev: p.ev };
+    return { mode: 'tilt', btn: push ? (p.dash ? 'Carregando…' : 'Empurrão') : '', status: text(w, p), tmsg: 'Olhe para a TV. Arraste para inclinar o tabuleiro.', msg: push ? 'Olhe para a TV. Toque para dar um empurrão.' : w.level === 'equilibrio' && w.ps.length > 1 ? 'Olhe para a TV. A bola segue a média de todos.' : 'Olhe para a TV. O celular é o tabuleiro.', ev: p.ev };
   },
 };

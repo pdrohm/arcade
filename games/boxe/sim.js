@@ -385,10 +385,10 @@ function label(w, p) {
 const PADS = [{ id: 'l', t: '◀ Desvia' }, { id: 'h', t: 'Cruza' }, { id: 'u', t: 'Upper' }, { id: 'r', t: 'Desvia ▶' }];
 function priv(w, slot) {
   const p = w.ps[slot];
-  if (w.notes) { const o = { mode: 'punch', btn: 'No ritmo!', status: p.score + ' pts', msg: 'Segure o botão para defender.', ev: p.ev }; if (p.touch) o.pads = PADS; return o; }
-  if (waiting(w, slot)) return { mode: 'swing', btn: 'Torça!', status: 'Você está na torcida', msg: w.lv === 'campeonato' ? 'Balance para dar fôlego ao seu time.' : 'Balance para o lado de quem você quer ajudar.', ev: p.ev };
-  if (p.st === 'down') return { mode: 'punch', btn: 'SACUDA!', status: 'Você caiu!', msg: 'Sacuda o celular para levantar.', bar: r2(p.up), ev: p.ev };
-  const o = { mode: 'punch', btn: p.g ? 'Defendendo' : p.sta < 24 ? 'Respire' : 'Soque!', status: w.giant ? 'Quedas: ' + p.kd : 'Vida ' + Math.max(0, Math.ceil(p.hp / p.max * 10)) + '/10', msg: 'Segure = defende. Incline = desvia.', bar: r2(p.sta / 100), ev: p.ev };
+  if (w.notes) { const o = { mode: 'punch', btn: 'No ritmo!', status: p.score + ' pts', tmsg: 'Toque no lado do soco. Segure para defender.', msg: 'Segure o botão para defender.', ev: p.ev }; if (p.touch) o.pads = PADS; return o; }
+  if (waiting(w, slot)) return { mode: 'swing', btn: 'Torça!', status: 'Você está na torcida', tmsg: w.lv === 'campeonato' ? 'Passe o dedo na tela para dar fôlego ao seu time.' : 'Passe o dedo para o lado de quem você quer ajudar.', msg: w.lv === 'campeonato' ? 'Balance para dar fôlego ao seu time.' : 'Balance para o lado de quem você quer ajudar.', ev: p.ev };
+  if (p.st === 'down') return { mode: 'punch', btn: 'SACUDA!', status: 'Você caiu!', tmsg: 'Toque bem rápido para levantar!', msg: 'Sacuda o celular para levantar.', bar: r2(p.up), ev: p.ev };
+  const o = { mode: 'punch', btn: p.g ? 'Defendendo' : p.sta < 24 ? 'Respire' : 'Soque!', status: w.giant ? 'Quedas: ' + p.kd : 'Vida ' + Math.max(0, Math.ceil(p.hp / p.max * 10)) + '/10', tmsg: 'Toque no lado do soco. Segure para defender.', msg: 'Segure = defende. Incline = desvia.', bar: r2(p.sta / 100), ev: p.ev };
   if (p.touch) o.pads = PADS; return o;
 }
 module.exports = {

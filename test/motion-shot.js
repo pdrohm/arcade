@@ -5,6 +5,8 @@
 //   --shots a,b   segundos depois do "já!" (TV + celular em cada um); 'end' = pódio
 //   --hands       as pessoas jogam com entradas falsas simples (padrão: a CPU joga por elas, MOTION_DEMO=1)
 //   --touch       celular sem giroscópio (modo toque); padrão: giroscópio simulado
+//   --drag k      em cada foto o dedo está puxando a tela até k (0 a 1), como a corda do arco; use com --hands
+//   --ask         fotos do celular antes do PRONTO (demonstração) e no treino
 //   --nophone     só fotos da TV;  --nosetup  sem as fotos da preparação
 // Sobe servidor e Chrome próprios, em portas livres, e fecha tudo no fim.
 'use strict';
@@ -43,7 +45,12 @@ async function openCdp(port) {
     const ev = async e => { const r = await c('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(name + ': ' + (r.exceptionDetails.exception || {}).description); return r.result.value; };
     const shot = async file => { const r = await c('Page.captureScreenshot', { format: 'jpeg', quality: 82 }); fs.writeFileSync(path.join(out, file), Buffer.from(r.data, 'base64')); console.log(path.join(out, file)); };
     const tap = async sel => { const p = await until(() => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`), name + ' ' + sel); for (const type of ['mousePressed', 'mouseReleased']) await c('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); };
-    return { ev, shot, tap };
+    // segura o dedo puxando de cima para baixo enquanto fn() roda; depois solta
+    const pull = async (k, fn) => {
+      const r = await ev(`(()=>{const r=document.querySelector('#mp-pad canvas').getBoundingClientRect();const b=document.querySelector('#mp-body'),t=b.offsetTop+b.offsetHeight+10,P=window.MotionProps;return {x:r.x+r.width/2,y:r.y+r.height*.42,h:${id === 'basquete'}?P.sling({top:t,h:r.height,u:P.unit(r.width,r.height,t)}).reach:r.height*.56}})()`), go = (type, y) => c('Input.dispatchMouseEvent', { type, x: r.x, y, button: 'left', buttons: 1, clickCount: 1 });
+      await go('mousePressed', r.y); for (let i = 1; i <= 12; i++) { await go('mouseMoved', r.y + r.h * k * i / 12); await sleep(25); } await sleep(150); await fn(); await go('mouseReleased', r.y + r.h * k);
+    };
+    return { ev, shot, tap, pull };
   }
   return { page };
 }
@@ -74,7 +81,7 @@ function hands(me, t, i) {
   const cdp = await openCdp(dbg), base = `http://localhost:${port}`;
   const [tv, ph] = await Promise.all([
     cdp.page('TV', base + '/tv/FOTO', 1280, 720, false),
-    cdp.page('celular', base + '/FOTO', 390, 780, true, `try{localStorage.setItem('arcade_me',JSON.stringify({color:'roxo',name:'Ana'}))}catch(e){}` + (has('touch') ? '' : GYRO)),
+    cdp.page('celular', base + '/FOTO', 390, 780, true, `try{localStorage.setItem('arcade_me',JSON.stringify({color:'roxo',name:'Ana'}))}catch(e){}` + (has('touch') ? `;Object.defineProperty(window,'isSecureContext',{get:()=>false})` : GYRO)),
   ]);
   const colors = ['ciano', 'amarelo', 'verde', 'rosa', 'laranja'], names = ['Bia', 'Caio', 'Dani', 'Eva', 'Fábio'], fakes = [];
   await until(() => ph.ev(`!!(window.ARCADE&&document.querySelector('#app,main,body'))`), 'celular'); await sleep(500);
@@ -91,7 +98,7 @@ function hands(me, t, i) {
   await say({ t: 'mo-level', v: level }); if (cpus >= 0) await say({ t: 'mo-cpus', v: cpus }); if (arg('len')) await say({ t: 'mo-len', v: Number(arg('len')) });
   await sleep(has('nosetup') ? 400 : 5200);   // a TV abre com o cartaz "Fulano escolheu"
   if (!has('nosetup')) { await tv.shot(`${id}-setup-tv.jpg`); if (!has('nophone')) await ph.shot(`${id}-setup-cel.jpg`); }
-  await ph.tap('[data-a="mo-start"]'); await ph.tap('[data-go]'); await sleep(350);
+  await ph.tap('[data-a="mo-start"]'); if (has('ask')) { await until(() => ph.ev(`!!document.querySelector('[data-go]')`), 'PRONTO'); await sleep(1900); await ph.shot(`${id}-ask-cel.jpg`); } await ph.tap('[data-go]'); await sleep(350); if (has('ask')) { await until(() => ph.ev(`!!document.querySelector('#mp-body.card,#mp-body.mid')`), 'treino'); await sleep(500); await ph.shot(`${id}-treino-cel.jpg`); }
   if (!has('nosetup')) { await tv.shot(`${id}-pronto-tv.jpg`); if (!has('nophone')) await ph.shot(`${id}-pronto-cel.jpg`); }
   for (const f of fakes) { await until(() => f.G && f.G.phase !== 'setup', 'sala'); f.ws.send(JSON.stringify({ t: 'mo-ready', matchId: f.G.matchId })); }
   const phase = () => tv.ev(`window.MotionTV&&MotionTV.current&&MotionTV.current.error?'ERRO '+MotionTV.current.error:''`).then(e => e || fase);
@@ -101,7 +108,8 @@ function hands(me, t, i) {
   for (const s of shots) {
     if (s === 'end') await until(async () => (await phase()) === 'results', 'pódio', 400000), await sleep(700);
     else await sleep(Math.max(0, t0 + Number(s) * 1000 - Date.now()));
-    await tv.shot(`${id}-${s}-tv.jpg`); if (!has('nophone')) await ph.shot(`${id}-${s}-cel.jpg`);
+    const both = async () => { await tv.shot(`${id}-${s}-tv.jpg`); if (!has('nophone')) await ph.shot(`${id}-${s}-cel.jpg`); };
+    if (arg('drag') && s !== 'end') { await ph.pull(Number(arg('drag')), both); await sleep(120); await ph.shot(`${id}-${s}-solta-cel.jpg`); if (id === 'basquete') { await sleep(1500); await ph.shot(`${id}-${s}-fim-cel.jpg`); await tv.shot(`${id}-${s}-fim-tv.jpg`); } } else await both();
   }
   on = false; if (beat) clearInterval(beat);
   const err = await tv.ev(`window.MotionTV&&MotionTV.current&&MotionTV.current.error?String(MotionTV.current.error):''`); if (err) errors.push('TV (desenho): ' + err);

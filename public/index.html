@@ -31,20 +31,23 @@
 (() => {
   const A = ARCADE, $ = A.$, esc = A.esc;
   const app = $('#app');
-  let form = A.form(), pickTarget = null, ctx = null, selectedGameId = null, verQR = false, editAv = false, nameDraft = '';
+  let form = A.form(), pickTarget = null, ctx = null, selectedGameId = null, editAv = false, nameDraft = '';
   // Boneco: quem nunca montou ganha um sorteado (dá para trocar nas setas).
   if (!Array.isArray(form.av) && A.avatar) { form.av = A.avatar.random(); A.saveForm(form); }
-  // Busca/filtro/ordenação da biblioteca (prateleira de jogos). Guardado em memória; filtro e
-  // ordenação também vão pro localStorage (não a busca — cada visita começa sem texto digitado).
-  let libSearch = '', libFilter = 'todos', libSort = 'padrao', libCat = '';
+  // Biblioteca: busca, filtros e jeito de ver. Tudo menos a busca vai para o localStorage
+  // (cada visita começa sem texto digitado).
+  //   lib.view    'capas' (cartão grande com foto do jogo) | 'lista' (dois por linha)
+  //   lib.ctrl    '' | 'todos' | 'movimento' | 'botoes'  — jogos em que o celular é o controle (meta.control)
+  let libSearch = '', filtrosAbertos = false, aba = 'jogos', sorteado = false, libScroll = 0, lastLibHtml = '';
+  const LIB0 = { view: 'capas', ctrl: '', cat: '', filter: 'todos', sort: 'padrao' };
+  const lib = Object.assign({}, LIB0);
   try {
-    const libPrefs = JSON.parse(localStorage.getItem('arcade_lib') || '{}');
-    if (libPrefs.filter) libFilter = libPrefs.filter;
-    if (libPrefs.sort) libSort = libPrefs.sort;
-    if (libPrefs.cat) libCat = libPrefs.cat;
+    const salvo = JSON.parse(localStorage.getItem('arcade_lib') || '{}');
+    for (const k in LIB0) if (typeof salvo[k] === 'string') lib[k] = salvo[k];
   } catch (e) { /* localStorage indisponível: segue com o padrão */ }
-  function saveLibPrefs() {
-    try { localStorage.setItem('arcade_lib', JSON.stringify({ filter: libFilter, sort: libSort, cat: libCat })); } catch (e) {}
+  function setLib(mudou) {
+    Object.assign(lib, mudou);
+    try { localStorage.setItem('arcade_lib', JSON.stringify(lib)); } catch (e) {}
   }
   // Compara sem acento e sem diferenciar maiúsculas: "Voce" acha "Você".
   const normTxt = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -62,10 +65,21 @@
   const minOf = g => g.minPlayers || 2, maxOf = g => g.maxPlayers || 8;
   // Cabe agora: tem gente suficiente e não passa do máximo (com torcida, quem sobra assiste).
   const cabe = (g, n) => n >= minOf(g) && (g.spectators || n <= maxOf(g));
+  // O celular é o controle do jogo na TV: mexendo o aparelho ou apertando botões.
+  const CTRL = { movimento: ['Movimento', 'Segure o celular e mexa. A TV segue o seu gesto.'], botoes: ['Botões', 'A tela do celular vira um controle com botões.'] };
   const pessoas = n => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`;
   const LOGO = '<div class="logo pix" aria-label="Arcade da casa">ARCADE<br><span>DA CASA</span></div>';
   const ICO_BUSCA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f0f14" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
   const ICO_DADO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f0f14" stroke-width="2.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.4" fill="#0f0f14"/><circle cx="16" cy="16" r="1.4" fill="#0f0f14"/><circle cx="12" cy="12" r="1.4" fill="#0f0f14"/></svg>';
+  const ICO_CAPAS = '<svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M1 1h20v8H1zM1 12h20v7H1z" fill="currentColor"/></svg>';
+  const ICO_LISTA = '<svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M1 1h9v8H1zM12 1h9v8h-9zM1 12h9v7H1zM12 12h9v7h-9z" fill="currentColor"/></svg>';
+  const ICO_JOGOS = '<svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M5 2h14l4 12-3 4-5-5H9l-5 5-3-4z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M7 5v5M4.5 7.5h5M15 7.5h3" stroke="currentColor" stroke-width="2.2"/></svg>';
+  const ICO_SALA = '<svg width="24" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="8" cy="6" r="4"/><path d="M1 19c0-5 3-7 7-7s7 2 7 7M15 2.5a4 4 0 0 1 0 7M18 12.5c3 .8 5 3 5 6.5"/></svg>';
+  // Celular na mão, com os riscos do gesto (movimento) ou com o direcional (botões).
+  const ICO_CTRL = {
+    movimento: '<svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="14" rx="1.5" transform="rotate(14 12 9)"/><path d="M4.5 5.5a7 7 0 0 0 0 7M1.5 3.5a11 11 0 0 0 0 11M19.5 5.5a7 7 0 0 1 0 7M22.5 3.5a11 11 0 0 1 0 11"/></svg>',
+    botoes: '<svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M1.5 4h17v10h-17z"/><path d="M6 6.5v5M3.500 9h5M12 9h1M15 9h1"/></svg>',
+  };
   const ICO_PLAY = '<svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M2 1l17 10L2 21z" fill="#0f0f14"/></svg>';
   const ICO_VOLTAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f1f0ea" stroke-width="3" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
@@ -157,35 +171,50 @@
       ${n ? `<div class="sec-head"><span class="tag">Na sala</span><span class="mono mut">${pessoas(n).toUpperCase()}</span></div>${c.playersHtml()}` : ''}`;
   }
 
+  // Casca com duas abas fixas embaixo (Jogos e Sala) e o sorteio no meio.
   function biblioteca(c) {
-    const n = c.C.players.length;
     const selected = c.meta.games.find(g => g.id === selectedGameId);
     if (selected) return detalhes(c, selected);
-    const games = c.meta.games;
-    return `${header(c)}
-      <section class="lib-top">
-        <h1 class="disp page-title">Escolha<br>um jogo</h1>
-        <p class="lead">${games.length} jogos · ${pessoas(n)} na sala</p>
-        <div class="lib-search-row">
-          <label class="lib-search-box">${ICO_BUSCA}<input id="lib-search" class="lib-search" type="search" inputmode="search" placeholder="Buscar jogo" aria-label="Buscar jogo" value="${esc(libSearch)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-          <button class="surprise-btn" data-a="surpresa">${ICO_DADO}Surpresa</button>
-        </div>
+    const n = c.C.players.length;
+    const tab = (k, ico, txt) => `<button class="tab ${aba === k ? 'sel' : ''}" data-a="aba" data-k="${k}" ${aba === k ? 'aria-current="page"' : ''}>${ico}<span>${txt}</span></button>`;
+    return `${header(c)}${aba === 'sala' ? abaSala(c) : abaJogos(c)}
+      <nav class="tabbar">${tab('jogos', ICO_JOGOS, 'Jogos')}
+        <button class="tab lucky" data-a="surpresa">${ICO_DADO}<span>Sortear</span></button>
+        ${tab('sala', ICO_SALA, `Sala (${n})`)}</nav>`;
+  }
+
+  function abaJogos(c) {
+    const games = c.meta.games, comCtrl = k => games.filter(g => g.control && (!k || g.control === k)).length;
+    const chip = (a, k, label, on, cor) => `<button class="lib-chip ${on ? 'sel' : ''}" data-a="${a}" data-k="${k}" aria-pressed="${on}">${cor ? `<i style="background:${cor}"></i>` : ''}${esc(label)}</button>`;
+    const chips = lib.ctrl
+      ? [['todos', `Todos ${comCtrl()}`]].concat(Object.keys(CTRL).map(k => [k, `${CTRL[k][0]} ${comCtrl(k)}`])).map(([k, t]) => chip('lib-ctrl-tipo', k, t, lib.ctrl === k)).join('')
+      : chip('lib-cat', '', 'Todos', !lib.cat) + CATS.filter(k => games.some(g => catOf(g) === k)).map(([k, label, hex]) => chip('lib-cat', k, label, lib.cat === k, hex)).join('');
+    const ver = (k, ico, txt) => `<button class="${lib.view === k ? 'sel' : ''}" data-a="lib-view" data-k="${k}" aria-pressed="${lib.view === k}" aria-label="${txt}">${ico}</button>`;
+    return `<section class="lib-top">
+        <h1 class="sr-only">Escolha um jogo</h1>
+        <label class="lib-search-box">${ICO_BUSCA}<input id="lib-search" class="lib-search" type="search" inputmode="search" placeholder="Buscar jogo" aria-label="Buscar jogo" value="${esc(libSearch)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div class="lib-view" role="group" aria-label="Jeito de ver">${ver('capas', ICO_CAPAS, 'Capas grandes')}${ver('lista', ICO_LISTA, 'Lista compacta')}</div>
       </section>
-      <section class="cats">${CATS.map(([k, label, hex]) => {
-        const qtd = games.filter(g => catOf(g)[0] === k).length;
-        const on = libCat === k;
-        return `<button class="cat dots ${on ? 'sel' : ''} ${libCat && !on ? 'dim' : ''}" style="background-color:${hex}" data-a="lib-cat" data-k="${k}" aria-pressed="${on}">
-          <span class="disp cat-name">${esc(label)}${on ? '<small class="mono">TOQUE PARA VER TODOS</small>' : ''}</span>
-          <span class="cat-num"><span class="pix">${pad2(qtd)}</span><span class="mono">JOGOS</span></span></button>`;
-      }).join('')}</section>
-      <div id="lib-results">${libResults(c)}</div>
-      ${qrSala(c)}
-      <div class="sec-head"><span class="tag">Na sala</span><span class="mono mut">${pessoas(n).toUpperCase()}</span></div>
+      <section class="lib-nav" id="lib-nav" ${libSearch.trim() ? 'hidden' : ''}>
+        <button class="ctl ${lib.ctrl ? 'on' : ''}" data-a="lib-ctrl" aria-pressed="${!!lib.ctrl}">
+          <span class="joy l" aria-hidden="true"><i></i><b></b></span>
+          <span class="ctl-txt"><span class="disp">Celular é o controle</span><small>${lib.ctrl ? 'Toque para ver todos os jogos' : `${comCtrl()} jogos para jogar olhando a TV`}</small></span>
+          <span class="joy r" aria-hidden="true"><b></b><i></i></span>
+        </button>
+        <div class="lib-cats">${chips}</div>
+      </section>
+      <div id="lib-results">${libResults(c)}</div>`;
+  }
+
+  // Aba Sala: chamar gente, quem está aqui, e o que é só seu (boneco, nome, sair).
+  function abaSala(c) {
+    const n = c.C.players.length;
+    return `${qrSala(c)}
+      <div class="sec-head"><h2 class="tag">Na sala</h2><span class="mono mut">${pessoas(n).toUpperCase()}</span></div>
       ${c.playersHtml()}
       ${c.C.event ? `<p class="sub center">${c.hl(c.C.event.text)}</p>` : ''}
       ${editAv ? avatarBox(c, true) : ''}
-      <button class="btn ${editAv ? 'ok' : ''}" data-a="av-edit">${editAv ? 'Pronto' : 'Mudar meu boneco e nome'}</button>
-      <button class="btn ghost" data-a="rename">Mudar só o nome</button>
+      <button class="btn ${editAv ? 'ok' : ''}" data-a="av-edit">${editAv ? 'Pronto' : 'Mudar meu boneco'}</button>
       <button class="btn ghost" data-a="sair">Trocar de cor / sair da sala</button>
       <button class="btn ghost" data-a="trocar">Ir para outra sala</button>
       ${btnQR('Ler o QR code de outra TV')}`;
@@ -194,67 +223,65 @@
   // QR da sala no próprio celular: quem chega aponta a câmera para a tela de quem já está dentro.
   // O servidor já manda o SVG pronto (o mesmo da TV) em meta.nets.
   function qrSala(c) {
-    if (!verQR) return `<button class="btn blue" data-a="ver-qr">Chamar mais gente (QR da sala)</button>`;
     const nets = (c.meta.nets || []).filter(x => x.qr);
     return `<div class="box center phone-qr">
+        <h1 class="disp page-title">Chame mais gente</h1>
         <div class="phone-qr-list">${nets.map(x => `<div class="phone-qr-item">${x.qr}${nets.length > 1 ? `<p class="mono">${esc(x.label)}</p>` : ''}</div>`).join('')}</div>
-        <p class="sub">${nets.length ? 'Aponte a câmera de outro celular para cá.' : ''} Ou digite o código</p>
+        <p class="sub">${nets.length ? 'Aponte a câmera de outro celular para cá, ou digite o código:' : 'Digite o código no outro celular:'}</p>
         <div class="pix phone-qr-code" data-copy="${esc(c.room)}">${esc(c.room)}</div>
-        <button class="btn blue" data-copy="${esc(location.origin + '/' + c.room)}">Copiar o link da sala</button>
-        <button class="btn" data-a="ver-qr">Esconder o QR</button>
+        <button class="btn blue" data-copy="${esc(location.origin + '/' + c.room)}">Copiar o link</button>
       </div>`;
   }
 
-  // Cartão de jogo: capa na cor da categoria com o glifo em pixel, nome e faixa de jogadores.
-  function gameCard(g, n, mini) {
-    const k = catOf(g), min = minOf(g), max = maxOf(g);
+  // Capa: a foto do jogo por cima da cor da categoria com o glifo (que aparece se a foto não carregar).
+  const capa = (g, extra) => `<span class="gcover dots pix" style="background-color:${catOf(g)[2]}">${esc(g.glyph || '?')}${g.cover ? `<img src="${esc(g.cover)}" alt="" width="720" height="405" loading="lazy" onerror="this.remove()">` : ''}${extra || ''}</span>`;
+  function gameCard(g, n) {
+    const k = catOf(g), min = minOf(g), max = maxOf(g), grande = lib.view === 'capas';
     const falta = n < min ? min - n : 0, cheio = !g.spectators && n > max;
-    const aviso = falta ? `FALTA${falta > 1 ? 'M' : ''} ${falta}` : cheio ? `ATÉ ${max}` : '';
-    return `<button class="gcard ${mini ? 'mini' : ''} ${aviso ? 'off' : ''}" data-a="detalhes" data-id="${esc(g.id)}" aria-label="${esc(g.name)}, ${min} a ${max} jogadores">
-        <span class="gcover dots pix" style="background-color:${k[2]}">${esc(g.glyph || '?')}${aviso ? `<span class="gwarn mono">${aviso}</span>` : ''}</span>
-        <span class="gbody"><span class="gname">${esc(g.name)}</span>
-          <span class="gmeta mono"><span class="gsq" style="background:${k[2]}"></span>${min === max ? min : `${min} A ${max}`}</span></span>
+    const aviso = falta ? `Falta${falta > 1 ? 'm' : ''} ${falta}` : cheio ? `Até ${max}` : '';
+    const faixa = min === max ? `${min}` : `${min} a ${max}`, ct = CTRL[g.control];
+    return `<button class="gcard ${grande ? 'big' : ''} ${aviso ? 'off' : ''}" data-a="detalhes" data-id="${esc(g.id)}" aria-label="${esc(g.name)}, ${faixa} jogadores${ct ? ', celular é o controle' : ''}${aviso ? `. ${aviso}` : ''}">
+        ${capa(g, aviso ? `<span class="gwarn mono">${aviso}</span>` : '')}
+        <span class="gbody"><span class="gname ${grande ? 'disp' : ''}">${esc(g.name)}</span>
+          ${grande && g.tagline ? `<span class="gtag">${esc(g.tagline)}</span>` : ''}
+          <span class="gmeta"><span class="gsq" style="background:${k[2]}"></span>${grande && k[0] !== g.control ? `${esc(k[1])} · ` : ''}${faixa}${grande ? (max === 1 ? ' jogador' : ' jogadores') : ''}${ct ? `<span class="gctl">${ICO_CTRL[g.control]}${grande ? ct[0] : ''}</span>` : ''}</span></span>
       </button>`;
   }
 
-  // Contagem + prateleira filtrada. Separado da caixa de busca: digitar só troca isto aqui,
-  // o campo de texto nunca é recriado (o teclado e a sugestão do Android não se perdem).
-  function libResults(c) {
-    const n = c.C.players.length;
-    const q = normTxt(libSearch.trim());
-    const daCat = libCat ? c.meta.games.filter(g => catOf(g)[0] === libCat) : c.meta.games;
-    let list = daCat.filter(g => {
-      if (q) {
-        const howTo = Array.isArray(g.howTo) ? g.howTo.join(' ') : '';
-        const hay = normTxt([g.name, g.tagline || '', howTo].join(' '));
-        if (!hay.includes(q)) return false;
-      }
-      const min = minOf(g), max = maxOf(g);
-      if (libFilter === 'cabem' && !cabe(g, n)) return false;
-      if (libFilter === 'dupla' && !(min <= 2 && max >= 2)) return false;
-      if (libFilter === 'grupo' && !(min >= 3)) return false;
+  // O que passa pelos filtros. A busca olha todos os jogos: quem digita um nome quer achar o jogo.
+  function filtrados(c) {
+    const n = c.C.players.length, q = normTxt(libSearch.trim());
+    let list = c.meta.games.filter(g => {
+      if (q) return normTxt([g.name, g.tagline || ''].concat(g.howTo || []).join(' ')).includes(q);
+      if (lib.ctrl ? !(g.control && (lib.ctrl === 'todos' || lib.ctrl === g.control)) : lib.cat && catOf(g)[0] !== lib.cat) return false;
+      if (lib.filter === 'cabem') return cabe(g, n);
+      if (lib.filter === 'dupla') return minOf(g) <= 2 && maxOf(g) >= 2;
+      if (lib.filter === 'grupo') return minOf(g) >= 3;
       return true;
     });
-    if (libSort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    else if (libSort === 'jogadores') list = [...list].sort((a, b) => minOf(a) - minOf(b) || maxOf(a) - maxOf(b));
+    if (q) list = [...list].sort((a, b) => normTxt(b.name).includes(q) - normTxt(a.name).includes(q));   // nome primeiro, regras depois
+    else if (lib.sort === 'az') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    else if (lib.sort === 'jogadores') list = [...list].sort((a, b) => minOf(a) - minOf(b) || maxOf(a) - maxOf(b));
+    return list;
+  }
 
-    const agora = daCat.filter(g => cabe(g, n));
-    const row = q ? '' : `<section class="now">
-        <div class="sec-head"><span class="tag">Cabem agora</span><span class="mono mut">PARA ${pessoas(n).toUpperCase()}</span></div>
-        ${agora.length ? `<div class="now-row">${agora.map(g => gameCard(g, n, true)).join('')}</div>`
-          : `<p class="sub mut">Nenhum jogo${libCat ? ' desta categoria' : ''} cabe com ${pessoas(n)}. Chame mais gente com o QR da sala.</p>`}
-      </section>`;
-    const chips = [['todos', 'Todos'], ['cabem', 'Cabem agora'], ['dupla', 'Dá para 2'], ['grupo', 'Só em grupo (3+)']];
-    const sorts = [['padrao', 'Padrão'], ['az', 'A–Z'], ['jogadores', 'Nº de jogadores']];
-    const catNome = libCat ? CATS.find(k => k[0] === libCat)[1] : '';
-    return `${row}
-      <section class="all">
-        <div class="sec-head"><span class="tag">${libCat ? esc(catNome) : 'Todos os jogos'}</span><span class="mono mut lib-count">${list.length} ${list.length === 1 ? 'JOGO' : 'JOGOS'}</span></div>
-        <div class="lib-chips">${chips.map(([k, label]) => `<button class="lib-chip mono ${libFilter === k ? 'sel' : ''}" data-a="lib-filtro" data-k="${k}">${esc(label)}</button>`).join('')}</div>
-        <div class="lib-chips"><span class="mono mut lib-sort-l">ORDEM</span>${sorts.map(([k, label]) => `<button class="lib-chip mono ${libSort === k ? 'sel' : ''}" data-a="lib-sort" data-k="${k}">${esc(label)}</button>`).join('')}</div>
-        ${list.length ? `<div class="shelf2">${list.map(g => gameCard(g, n)).join('')}</div>`
-          : `<div class="box lib-empty"><p class="sub center mut">Nenhum jogo encontrado com esses filtros.</p><button class="btn" data-a="lib-limpar">Limpar busca e filtros</button></div>`}
-      </section>`;
+  // Contagem + prateleira. Separado da caixa de busca: digitar só troca isto aqui,
+  // o campo de texto nunca é recriado (o teclado e a sugestão do Android não se perdem).
+  // Primeiro o que dá para jogar com quem está na sala; o resto vem depois, com o motivo.
+  function libResults(c) {
+    const n = c.C.players.length, busca = !!libSearch.trim(), list = filtrados(c);
+    const sim = list.filter(g => cabe(g, n)), nao = list.filter(g => !cabe(g, n));
+    const ops = (a, atual, itens) => `<div class="lib-chips">${itens.map(([k, label]) => `<button class="lib-chip ${atual === k ? 'sel' : ''}" data-a="${a}" data-k="${k}" aria-pressed="${atual === k}">${esc(label)}</button>`).join('')}</div>`;
+    const ligados = (lib.filter !== 'todos') + (lib.sort !== 'padrao');
+    const estante = l => `<div class="shelf2 ${lib.view === 'capas' ? 'capas' : ''}">${l.map(g => gameCard(g, n)).join('')}</div>`;
+    return `<div class="lib-bar"><span class="lib-count" role="status">${list.length} ${list.length === 1 ? 'jogo' : 'jogos'}</span>
+        ${busca ? '' : `<button class="lib-chip ${ligados ? 'sel' : ''}" data-a="lib-filtros" aria-expanded="${filtrosAbertos}">Filtros${ligados ? ` (${ligados})` : ''} <span class="seta" aria-hidden="true">▾</span></button>`}</div>
+      ${filtrosAbertos && !busca ? `<div class="box lib-filters">
+        <h2>Quantas pessoas</h2>${ops('lib-filtro', lib.filter, [['todos', 'Tanto faz'], ['cabem', `Cabe agora (${n})`], ['dupla', 'Dá para 2'], ['grupo', '3 ou mais']])}
+        <h2>Ordem</h2>${ops('lib-sort', lib.sort, [['padrao', 'Padrão'], ['az', 'A–Z'], ['jogadores', 'Nº de jogadores']])}</div>` : ''}
+      ${sim.length ? estante(sim) : ''}
+      ${nao.length ? `<h2 class="disp lib-more">${n < Math.min.apply(null, nao.map(minOf)) ? 'Com mais gente' : 'Não cabem agora'}</h2>${estante(nao)}` : ''}
+      ${list.length ? '' : `<div class="box lib-empty"><p class="sub center mut">Nenhum jogo encontrado.</p><button class="btn" data-a="lib-limpar">Limpar busca e filtros</button></div>`}`;
   }
 
   function detalhes(c, g) {
@@ -268,30 +295,34 @@
     const nome = g.name || '';
     // Título grande, mas a palavra mais comprida precisa caber inteira ao lado do cartão do glifo.
     const maior = Math.max.apply(null, nome.split(/\s+/).map(w => w.length));
-    const tam = Math.max(22, Math.min(52, Math.floor((Math.min(window.innerWidth, 560) - 150) / maior), nome.length > 16 ? 32 : 52));
+    const tam = Math.max(22, Math.min(52, Math.floor((Math.min(window.innerWidth, 560) - (g.cover ? 40 : 150)) / maior), nome.length > 16 ? 32 : 52));
     return `${header(c, { detalhe: g })}
-      <div class="hero dots" style="background-color:${k[2]}">
+      ${g.cover ? `<div class="hero-pic">${capa(g).replace(' loading="lazy"', '')}</div>` : ''}
+      <div class="hero dots ${g.cover ? 'foto' : ''}" style="background-color:${k[2]}">
         <div class="hero-txt">
           <h1 class="disp" style="font-size:${tam}px">${esc(nome)}</h1>
           <div class="hero-tag mono"><span style="background:${k[2]}"></span>${esc(k[1].toUpperCase())} · ${min === max ? min : `${min} A ${max}`}</div>
         </div>
-        <div class="hero-card"><span class="pix">${esc(g.glyph || '?')}</span><span class="pix flip">${esc(g.glyph || '?')}</span></div>
+        ${g.cover ? '' : `<div class="hero-card"><span class="pix">${esc(g.glyph || '?')}</span><span class="pix flip">${esc(g.glyph || '?')}</span></div>`}
       </div>
       ${g.tagline ? `<p class="lead">${esc(g.tagline)}</p>` : ''}
+      ${CTRL[g.control] ? `<div class="ctl-line">${ICO_CTRL[g.control]}<span><b>O celular é o controle.</b> ${CTRL[g.control][1]}</span></div>` : ''}
       <div class="fit ${podeComecar ? '' : 'no'}"><span class="pix">${fit[0]}</span><span>${esc(fit[1])}</span></div>
       <div class="box rules">
         <h2 class="disp">Como funciona</h2>
         ${regras.length ? regras.map((r, i) => `<div class="rule"><span class="pix" style="background:${k[2]}">${pad2(i + 1)}</span><span>${esc(r)}</span></div>`).join('') : '<p class="sub">As regras aparecem quando o jogo começar.</p>'}
       </div>
-      <button class="btn big warn start-btn" data-a="jogar" data-id="${esc(g.id)}" ${podeComecar ? '' : 'disabled'}>${ICO_PLAY}${podeComecar ? 'Iniciar' : falta ? `Faltam ${falta}` : 'Sala cheia'}</button>
-      <button class="btn ghost" data-a="voltar-jogos">Voltar aos jogos</button>`;
+      <div class="startbar">
+        ${sorteado ? `<button class="btn again-btn" data-a="surpresa" aria-label="Sortear outro jogo">${ICO_DADO}</button>` : ''}
+        <button class="btn big warn start-btn" data-a="jogar" data-id="${esc(g.id)}" ${podeComecar ? '' : 'disabled'}>${ICO_PLAY}${podeComecar ? 'Iniciar' : falta ? `Faltam ${falta}`.replace('Faltam 1', 'Falta 1') : 'Sala cheia'}</button>
+      </div>`;
   }
 
   let lastKey = null, activeView = null, lastScreen = null;
   function render(c) {
     ctx = c;
     const screen = c.C && c.C.screen;
-    if (lastScreen === 'game' && screen === 'library') selectedGameId = null;
+    if (lastScreen === 'game' && screen === 'library') { selectedGameId = null; aba = 'jogos'; }
     lastScreen = screen;
     const nextView = c.S && c.C && c.you && screen === 'game' && A.games[c.C.gameId] ? A.games[c.C.gameId].phone : null;
     if (activeView !== nextView) {
@@ -300,7 +331,7 @@
       lastKey = null;
     }
     if (!c.S || !c.C) {              // sem sala ainda: só a tela de código
-      lastKey = null;
+      lastKey = null; lastLibHtml = '';
       app.innerHTML = lobby(c);
       app.querySelectorAll('[data-a]').forEach(el => el.onclick = ev => { ev.stopPropagation(); act(el.dataset.a, el); });
       const code = $('#code'); code.focus(); code.onkeydown = ev => { if (ev.key === 'Enter') act('ir'); };
@@ -326,7 +357,13 @@
     // O mesmo vale para o nome no editor do boneco.
     const focoId = document.activeElement && ['lib-search', 'av-name'].includes(document.activeElement.id) ? document.activeElement.id : null;
     const focoSel = focoId ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    // Nada mudou na biblioteca: não troca o HTML (as capas não piscam e a rolagem fica no lugar).
+    const naBiblioteca = !!c.you && screen === 'library';
+    if (naBiblioteca && h === lastLibHtml) return;
+    lastLibHtml = naBiblioteca ? h : '';
+    const fila = $('.lib-cats'), filaX = fila ? fila.scrollLeft : 0;
     app.innerHTML = h;
+    if (filaX && $('.lib-cats')) $('.lib-cats').scrollLeft = filaX;
     app.querySelectorAll('[data-a]').forEach(el => el.onclick = ev => { ev.stopPropagation(); act(el.dataset.a, el); });
     const n = $('#name'); if (n) n.oninput = () => { form.name = n.value; };
     const buscaEl = $('#lib-search');
@@ -334,6 +371,7 @@
       buscaEl.oninput = () => {
         libSearch = buscaEl.value;
         const res = $('#lib-results'); if (!res) return;
+        $('#lib-nav').hidden = !!libSearch.trim();
         res.innerHTML = libResults(ctx);
         res.querySelectorAll('[data-a]').forEach(el => el.onclick = ev => { ev.stopPropagation(); act(el.dataset.a, el); });
       };
@@ -360,11 +398,26 @@
     A.setPrev(form.name); form.name = n; A.saveForm(form); A.send({ t: 'rename', name: n });
   }
 
+  // Detalhe do jogo: entra no histórico, então o botão/gesto de voltar do celular fecha o detalhe
+  // (em vez de sair da sala) e a lista volta na mesma altura.
+  function abrir(id, sorteio) {
+    if (!selectedGameId) { libScroll = window.scrollY; history.pushState({ jogo: 1 }, ''); }
+    selectedGameId = id; sorteado = !!sorteio;
+    render(ctx); window.scrollTo(0, 0);
+  }
+  function fechar() {
+    if (!selectedGameId) return;
+    selectedGameId = null;
+    if (ctx && ctx.C && ctx.C.screen === 'library') { render(ctx); window.scrollTo(0, libScroll); }
+  }
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.addEventListener('popstate', fechar);
+
   function act(a, el) {
     const c = ctx;
     // ações da tela de entrada e da prateleira só valem lá; dentro de um jogo, o jogo é quem trata (evita colisão de nomes)
     const emJogo = c.S && c.you && c.C.screen === 'game';
-    switch (emJogo && ['cor', 'entrar', 'detalhes', 'jogar', 'ir', 'criar', 'surpresa', 'lib-cat', 'perfil'].includes(a) ? '' : a) {
+    switch (emJogo && ['cor', 'entrar', 'detalhes', 'jogar', 'ir', 'criar', 'surpresa', 'aba', 'perfil'].includes(a) ? '' : a) {
       case 'ir': { const v = ($('#code').value || '').trim().toUpperCase(); if (v.length !== 4) return A.toast('O código tem 4 letras.'); return A.goRoom(v); }
       case 'criar': return A.createRoom();
       // A câmera lê o QR da TV e o código de 4 letras sai do endereço. Trocamos só o código:
@@ -397,27 +450,32 @@
       }
       case 'sair': if (confirm('Sair da sala? Você perde seu lugar na ordem.')) { A.send({ t: 'leave' }); form.color = null; A.saveForm(form); } return;
       case 'kick': if (confirm(`Tirar "${el.dataset.name}" da sala? Só faça isso se esse celular não vai voltar.`)) A.send({ t: 'kick', pid: el.dataset.pid }); return;
-      case 'lib-filtro': libFilter = el.dataset.k; saveLibPrefs(); return render(c);
-      case 'lib-sort': libSort = el.dataset.k; saveLibPrefs(); return render(c);
-      case 'lib-limpar': libSearch = ''; libFilter = 'todos'; libSort = 'padrao'; libCat = ''; saveLibPrefs(); return render(c);
-      // Categoria: toque filtra a lista; tocar de novo na mesma limpa.
-      case 'lib-cat': libCat = libCat === el.dataset.k ? '' : el.dataset.k; saveLibPrefs(); return render(c);
-      // Surpresa: sorteia um jogo que cabe com quem está na sala e abre o detalhe dele.
+      case 'aba': aba = el.dataset.k; render(c); window.scrollTo(0, 0); return;
+      case 'lib-view': setLib({ view: el.dataset.k }); return render(c);
+      case 'lib-ctrl': setLib({ ctrl: lib.ctrl ? '' : 'todos', cat: '' }); return render(c);
+      case 'lib-ctrl-tipo': setLib({ ctrl: el.dataset.k }); return render(c);
+      case 'lib-cat': setLib({ cat: el.dataset.k }); return render(c);
+      case 'lib-filtros': filtrosAbertos = !filtrosAbertos; return render(c);
+      case 'lib-filtro': setLib({ filter: el.dataset.k }); return render(c);
+      case 'lib-sort': setLib({ sort: el.dataset.k }); return render(c);
+      case 'lib-limpar': libSearch = ''; setLib(Object.assign({}, LIB0, { view: lib.view })); return render(c);
+      // Sorteia um jogo que cabe com quem está na sala (dentro do filtro da tela, se der) e abre o detalhe.
       case 'surpresa': {
-        const n = c.C.players.length, ok = c.meta.games.filter(g => cabe(g, n) && g.id !== selectedGameId);
+        const n = c.C.players.length, serve = l => l.filter(g => cabe(g, n) && g.id !== selectedGameId);
+        const daTela = serve(filtrados(c)), ok = daTela.length ? daTela : serve(c.meta.games);
         if (!ok.length) return A.toast(`Nenhum jogo cabe com ${pessoas(n)}. Chame mais gente.`);
-        selectedGameId = ok[Math.floor(Math.random() * ok.length)].id; render(c); window.scrollTo(0, 0); return;
+        return abrir(ok[Math.floor(Math.random() * ok.length)].id, true);
       }
       // Botão do boneco na barra do topo: abre o editor de boneco e nome e rola até ele.
       case 'perfil': {
         const me = c.you && c.C.players.find(p => p.pid === c.you.pid);
-        if (!editAv) { nameDraft = me ? me.name : form.name; editAv = true; selectedGameId = null; render(c); }
+        if (!editAv) nameDraft = me ? me.name : form.name;
+        editAv = true; aba = 'sala'; selectedGameId = null; render(c);
         const box = $('#av-edit'); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
-      case 'ver-qr': verQR = !verQR; return render(c);
-      case 'detalhes': selectedGameId = el.dataset.id; render(c); window.scrollTo(0, 0); return;
-      case 'voltar-jogos': selectedGameId = null; return render(c);
+      case 'detalhes': return abrir(el.dataset.id);
+      case 'voltar-jogos': if (history.state && history.state.jogo) history.back(); else fechar(); return;
       case 'jogar': return A.send({ t: 'play', id: el.dataset.id });
       case 'voltar': if (confirm('Sair do jogo e voltar para a biblioteca? A partida atual acaba.')) { selectedGameId = null; A.send({ t: 'quit' }); } return;
     }

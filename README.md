@@ -94,7 +94,7 @@ O que o núcleo já resolve para todos os jogos:
 | `games/boxe` | Boxe 📱 — soque, segure para defender, incline para desviar e sacuda para levantar. Ringue, Luvas gigantes, Campeonato e Treino |
 | `games/ninja` | Ninja das frutas 📱 — o celular é a espada; corte as frutas e fuja das bombas. Clássico, Siga a seta, Duelo de espadas e Frenesi |
 | `games/beisebol` | Beisebol 📱 — o celular é o taco. Home run, Duelo (arremesso contra taco), Vidraça e Taco na rua |
-| `games/basquete` | Basquete 📱 — jogue o celular para cima para arremessar. Fliperama, Três pontos, Repete se puder e Cesta maluca |
+| `games/basquete` | Basquete 📱 — puxe a bola até a faixa verde e solte. Fliperama, Três pontos, Repete se puder e Cesta maluca |
 | `games/pingue` | Pingue-pongue 📱 — golpe curto, com efeito. Clássico, Roda, Alvos e Mesa maluca |
 | `games/pescaria` | Pescaria 📱 — arremesse, espere a tremida forte, fisgue e brigue com o peixe. Lagoa, Encomenda, Mar aberto e Noite no gelo |
 | `games/esqui` | Esqui 📱 — incline o celular para descer a montanha, com a tela dividida. Slalom, Corrida livre, Avalanche e Manobras |
@@ -119,6 +119,25 @@ module.exports = require('../../shared/ext/game')({ id: 'meujogo', name: 'Meu Jo
 
 `pads` é quantos celulares jogam juntos; quem sobra escolhe no celular quem fica com o controle. A TV precisa ser um computador com Chrome atual, aberto em https ou `localhost` (o WebGPU não liga em `http://192.168…`). O código do site do jogo roda no endereço do arcade: só use sites de confiança.
 
+## Biblioteca de jogos (celular)
+
+Embaixo há três botões: **Jogos**, **Sortear** e **Sala** (código, QR, pessoas, boneco). Em Jogos:
+
+- **Celular é o controle**: mostra só os jogos em que o celular vira um controle, como no Switch. Dá para separar por movimento ou botões. Vem de `meta.control`; os motores `shared/motion`, `shared/bash` e `shared/ext` já preenchem.
+- **Capas grandes** ou **lista compacta**: o celular lembra a escolha.
+- Busca, categorias, número de pessoas e ordem.
+
+### Capas dos jogos
+
+A capa é uma foto da TV em `public/covers/<id>.jpg` (720×405). Sem o arquivo, a tela mostra o símbolo do jogo. Para fazer uma:
+
+```
+node test/cover-shot.js uno --players 5 --time 40 --out /tmp/capas   # joga sozinho e fotografa a TV
+sh test/cover-make.sh uno /tmp/capas/uno-010-play.jpg 30 180 730      # corta: x, y e largura
+```
+
+`node test/lib-shot.js --w 390 --h 780 --out /tmp/lib` abre a biblioteca no Chrome, passa por todas as telas e confere os filtros.
+
 ## Adicionar um jogo novo
 
 Crie `games/<id>/` com três arquivos. O servidor acha sozinho na próxima vez que subir.
@@ -140,6 +159,7 @@ module.exports = {
     tagline: 'Uma frase curta para o card da prateleira.',
     art: 'linear-gradient(135deg,#0ea5e9,#082f49)',   // fundo do card
     minPlayers: 2, maxPlayers: 8,
+    // control: 'botoes' ou 'movimento'                // só se o celular vira um controle (filtro da biblioteca)
   },
   create(api) {
     let s = { fase: 'inicio' };                        // estado só deste jogo
@@ -356,11 +376,16 @@ Pescaria, Esqui, Labirinto e Tiro ao alvo. A TV é a tela. O celular, na mão, �
 - **Preparação (celular):** o primeiro jogador escolhe o campo (4 por jogo), o tamanho da partida, quantas CPUs e o nível.
 - **PRONTO:** cada um segura o celular como no desenho, aponta para a TV e toca em **PRONTO**. No iPhone aparece o pedido de
   permissão do sensor: aceite. A mira ficou torta? **CENTRALIZAR**.
+- **O celular vira o objeto.** Arco, taco, raquete, vara, luvas, espada… cada jogo desenha o seu e ele reage à mão.
+  No **arco**, o giroscópio mira e o dedo puxa a corda pela tela quase inteira; soltou, a flecha voa. Voltou o dedo antes, cancela.
+  No **basquete**, o dedo puxa a bola até a faixa verde; a TV mostra a mesma força ao vivo.
+  Na **pescaria**, o dedo gira a manivela. Enquanto a turma não fica pronta, dá para **treinar** à vontade.
+- **Sem giroscópio** (ou em `http://`), tudo funciona com o dedo, e os textos mudam para isso.
 - **Partida:** 1 a 4 pessoas; quem sobra assiste e entra na próxima. O celular vibra e faz som quando você acerta.
 - **Segure firme.** O celular não pode voar na TV.
 
 Por dentro: `shared/motion/engine.js` é o motor comum (o contrato da simulação está no topo do arquivo), `sensor.js` lê o
-giroscópio e reconhece os golpes, `phone.js` e `grips.js` fazem a tela do celular e `tv.js` tem câmera 3D, bonecos,
+giroscópio e reconhece os golpes, `phone.js`, `props.js` (os objetos desenhados) e `grips.js` fazem a tela do celular e `tv.js` tem câmera 3D, bonecos,
 partículas e sons, em ES5. Cada jogo tem só `games/<id>/{game,sim,tv,phone}.js`.
 Testes: `node --test test/motion-*.test.js` (com `MOTION_ID=golfe`, só um jogo) e `test/<id>.test.js`.
 Fotos: `node test/motion-shot.js tenis --shots 3,8,end --level 0 --players 2 --out <pasta>`.

@@ -119,21 +119,20 @@
   // mira no chão e arco pontilhado do arremesso perfeito
   function guide(K, S, p) {
     var h = S.hp[solo(S) ? 0 : p.id], c = K.color(p.id), i, t, x, y, z, q, tx, y0 = 2.1, top; if (!h || p.up > 0.2 || p.out) return;
-    if (S.lv === 'maluca') { tx = p.aim; K.path([[p.x, 0.36, 0.8], [tx, 0.36, 9]], c, 0.09); K.disc(tx, 0.36, 8.8, 0.26, c, INK); return; }
+    if (S.lv === 'maluca') { tx = p.aim; if (p.pl !== null && S.hp[p.ph]) { h = S.hp[p.ph]; K.disc(h.x, h.y + 0.02, h.z, h.r + 0.25, null, '#fff'); } K.path([[p.x, 0.36, 0.8], [tx, 0.36, 9]], c, 0.09); K.disc(tx, 0.36, 8.8, 0.26, c, INK); return; }
     if (S.lv === 'repete' && (S.who !== p.id || S.st !== 'aim')) return; if (S.lv === 'tres' && !p.left) return;
-    tx = h.x + p.aim; top = 1.15 + h.z * 0.13; z = h.z + (S.bank ? h.r : 0); y = h.y + (S.bank ? 0.5 : 0);
-    for (i = 2; i < 12; i++) { t = i / 12; q = K.p(p.x + (tx - p.x) * t, y0 + (y - y0) * t + 4 * top * t * (1 - t), 0.35 + (z - 0.35) * t); x = Math.max(3, q.s * 0.05); K.ctx.fillStyle = Math.abs(p.aim) < 0.5 ? '#ffffff' : '#ffce1f'; K.ctx.strokeStyle = INK; K.ctx.lineWidth = 2; K.ctx.beginPath(); K.ctx.arc(q.x, q.y, x, 0, 7); K.ctx.fill(); K.ctx.stroke(); }
+    tx = h.x + p.aim; top = 1.15 + h.z * 0.13; z = h.z + (S.bank ? h.r : 0); if (p.pl !== null && !S.dark) z += p.oz - (S.bank ? h.r : 0); y = h.y + (S.bank ? 0.5 : 0);
+    for (i = 2; i < 12; i++) { t = i / 12; q = K.p(p.x + (tx - p.x) * t, y0 + (y - y0) * t + 4 * top * t * (1 - t), 0.35 + (z - 0.35) * t); x = Math.max(3, q.s * 0.05); K.ctx.fillStyle = p.pl !== null && !S.dark ? (p.pl >= h.bd[0] && p.pl <= h.bd[1] ? '#35d07f' : '#ff8a3d') : Math.abs(p.aim) < 0.5 ? '#ffffff' : '#ffce1f'; K.ctx.strokeStyle = INK; K.ctx.lineWidth = 2; K.ctx.beginPath(); K.ctx.arc(q.x, q.y, x, 0, 7); K.ctx.fill(); K.ctx.stroke(); }
   }
-  // medidor de força: a faixa verde é a força certa; a seta mostra o último arremesso
+  // medidor de força, de cima para baixo como no celular: a faixa verde é a força certa; a seta mostra a bola puxada agora, ou o último arremesso
   function gauge(K, S, p) {
-    var h = S.hp[solo(S) ? 0 : p.id], c = K.ctx, w = 24, H = 190, x, y, q, s, v, i, a, on = S.lv !== 'repete' || S.who === p.id; if (!on || p.out || S.st === 'pick' || S.dark) return;
+    var h = S.hp[solo(S) ? 0 : p.id], c = K.ctx, w = 24, H = 190, x, y, q, s, v, i, a, live = p.pl !== null, on = S.lv !== 'repete' || S.who === p.id; if (!on || p.out || S.st === 'pick' || S.dark) return;
     q = K.p(p.x - (S.ps.length > 2 ? 0.72 : 0.95), 0.1, 0.1); x = q.x - w / 2; y = Math.min(K.H * 0.9, q.y) - H; if (S.lv === 'repete') { x = K.W * 0.36; y = K.H * 0.6 - 20; }
     c.fillStyle = '#f1f0ea'; c.strokeStyle = INK; c.lineWidth = 4; c.fillRect(x, y, w, H); a = solo(S) && S.lv === 'maluca' ? S.hp : [h];
-    for (i = 0; i < a.length; i++) { v = a[i].s; s = S.lv === 'maluca' ? 0.055 : 0.08; c.fillStyle = S.lv === 'maluca' ? ['#35d07f', '#3db4f2', '#ffce1f'][i] : '#35d07f'; c.fillRect(x, y + H * (1 - v - s), w, H * s * 2); }
+    for (i = 0; i < a.length; i++) { v = a[i].bd; c.fillStyle = S.lv === 'maluca' ? ['#35d07f', '#3db4f2', '#ffce1f'][i] : '#35d07f'; c.fillRect(x, y + H * v[0], w, H * (v[1] - v[0])); }
     c.strokeRect(x, y, w, H);
-    if (p.q !== null) { v = Math.max(0.02, Math.min(0.98, near(S, h, p) + p.q)); s = y + H * (1 - v); c.beginPath(); c.moveTo(x - 4, s); c.lineTo(x - 26, s - 13); c.lineTo(x - 26, s + 13); c.closePath(); c.fillStyle = K.color(p.id); c.fill(); c.lineWidth = 3; c.stroke(); c.beginPath(); c.moveTo(x, s); c.lineTo(x + w, s); c.lineWidth = 5; c.stroke(); }
+    if (live || p.lp !== null) { v = Math.max(0.02, Math.min(0.98, live ? p.pl : p.lp)); s = y + H * v; c.beginPath(); c.moveTo(x - 4, s); c.lineTo(x - 26, s - 13); c.lineTo(x - 26, s + 13); c.closePath(); c.fillStyle = K.color(p.id); c.fill(); c.lineWidth = 3; c.stroke(); c.beginPath(); c.moveTo(x, s); c.lineTo(x + w, s); c.lineWidth = 5; c.stroke(); }
   }
-  function near(S, h, p) { return S.lv === 'maluca' ? p.nh : h.s; }
 
   var game = {
     title: 'Basquete', color: '#ff8a3d', bg: '#2a1f4d', lerp: ['x', 'y', 'z', 'aim', 'clock', 'up'], snap: 2.2,

@@ -156,7 +156,7 @@
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       drawing = true; p0 = last = pos(e);
       if (tool === 'pen' || tool === 'eraser') {
-        stroke = { id: nextId++, c: C(), w: W(), p: [p0[0], p0[1]] }; sentUpTo = 0;
+        stroke = { t: 's', id: nextId++, c: C(), w: W(), p: [p0[0], p0[1]] }; sentUpTo = 0;
         drawOp(cx2, stroke, 1);
         flush();                                          // o primeiro ponto sai na hora: a TV mostra o pingo
       } else snap = cx2.getImageData(0, 0, SIZE, SIZE);

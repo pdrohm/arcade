@@ -234,9 +234,9 @@ function priv(w, slot) {
   const p = w.ps[slot];
   if (w.duels) {
     const D = w.duels.find(x => x.a === p || x.b === p); if (!D) return { mode: 'swing', btn: 'Espere', status: 'Você é o próximo', msg: 'Olhe a TV: quem cair sai.', ev: p.ev };
-    return { mode: 'swing', btn: p.h ? (p.hor ? 'Espada deitada' : 'Espada em pé') : 'Ataque!', status: p.pts + ' de ' + w.need + ' pontos', msg: p.touch ? 'Dedo parado = defesa. Em cima da tela, a espada deita.' : 'Segure = defesa. Vire o celular para deitar a espada.', ev: p.ev };
+    return { mode: 'swing', btn: p.h ? (p.hor ? 'Espada deitada' : 'Espada em pé') : 'Ataque!', status: p.pts + ' de ' + w.need + ' pontos', tmsg: 'Passe o dedo para atacar. Dedo parado defende. Em cima da tela, a espada deita.', msg: p.touch ? 'Dedo parado = defesa. Em cima da tela, a espada deita.' : 'Segure = defesa. Vire o celular para deitar a espada.', ev: p.ev };
   }
-  return { mode: 'point', swing: true, btn: p.stun > 0 ? 'Bum!' : 'Corte!', status: p.score + ' pts', msg: w.lv === 'direcao' ? 'Balance para o lado da seta.' : 'Aponte e balance.', ev: p.ev };
+  return { mode: 'point', swing: true, btn: p.stun > 0 ? 'Bum!' : 'Corte!', status: p.score + ' pts', tmsg: w.lv === 'direcao' ? 'Corte com o dedo para o lado da seta.' : 'Olhe para a TV e corte com o dedo.', msg: w.lv === 'direcao' ? 'Balance para o lado da seta.' : 'Aponte e balance.', ev: p.ev };
 }
 module.exports = {
   levels: [

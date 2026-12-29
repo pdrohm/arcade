@@ -193,6 +193,6 @@ module.exports = {
   private: (w, slot) => {
     const p = P(w, slot), mine = w.hitter === slot, serve = w.state === 'serve' && w.server === slot;
     if (w.wall && p.lives <= 0) return { mode: 'idle', msg: 'Você saiu. Torça pelos outros!', ev: p.ev };
-    return { mode: 'swing', btn: serve ? (w.toss ? 'Bata!' : 'Toque p/ sacar') : mine && w.state === 'rally' ? 'Sua!' : 'Prepare', status: w.wall ? 'Vidas: ' + p.lives : sideText(w, p.side) + '  ×  ' + sideText(w, 1 - p.side), msg: serve && !w.toss ? 'Toque para subir a bola, depois balance.' : '', ev: p.ev };
+    return { mode: 'swing', btn: serve ? (w.toss ? 'Bata!' : 'Toque p/ sacar') : mine && w.state === 'rally' ? 'Sua!' : 'Prepare', status: w.wall ? 'Vidas: ' + p.lives : sideText(w, p.side) + '  ×  ' + sideText(w, 1 - p.side), tmsg: serve && !w.toss ? 'Toque para subir a bola. Depois passe o dedo.' : '', msg: serve && !w.toss ? 'Toque para subir a bola, depois balance.' : '', ev: p.ev };
   },
 };

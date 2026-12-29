@@ -233,6 +233,6 @@ module.exports = {
     const p = w.ps[slot]; if (p.out) return { mode: 'idle', msg: 'A neve pegou você. Torça pelos outros!', ev: p.ev };
     if (w.st === 'end') return { mode: 'idle', msg: w.round < w.rounds ? 'Já vem a próxima descida.' : 'Olhe o resultado na TV.', ev: p.ev };
     if (p.done) return { mode: 'idle', msg: 'Você chegou!', ev: p.ev };
-    return { mode: 'tilt', swing: true, btn: p.air && p.jump ? 'Manobra!' : 'Pular', status: text(w, p), msg: 'Olhe para a TV. Para pular, jogue o celular para cima ou toque.', ev: p.ev };
+    return { mode: 'tilt', swing: true, btn: p.air && p.jump ? 'Manobra!' : 'Pular', status: text(w, p), tmsg: 'Olhe para a TV. Arraste para inclinar.', msg: 'Olhe para a TV. Para pular, jogue o celular para cima ou toque.', ev: p.ev };
   },
 };

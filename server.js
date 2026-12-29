@@ -60,7 +60,12 @@ function loadGames() {
     }
   }
 }
-const catalog = () => [...games.values()].map(g => ({ ...g.meta, hasTv: !!g.ext || fs.existsSync(path.join(GAMES_DIR, g.dir, 'tv.js')) }));
+// Capa do jogo: uma foto da TV em public/covers/<id>.jpg (ver test/cover-make.sh). Sem foto, as telas usam o glifo.
+// O ?v= muda quando a foto muda; por isso o aparelho pode guardar a imagem por muito tempo.
+function coverUrl(id) {
+  try { return `/covers/${id}.jpg?v=${Math.floor(fs.statSync(path.join(__dirname, 'public', 'covers', `${id}.jpg`)).mtimeMs / 1000)}`; } catch (e) { return null; }
+}
+const catalog = () => [...games.values()].map(g => ({ ...g.meta, cover: coverUrl(g.meta.id), hasTv: !!g.ext || fs.existsSync(path.join(GAMES_DIR, g.dir, 'tv.js')) }));
 
 // ---------- salas ----------
 // Cada sala tem um código de 4 letras (sem 0/O/1/I para não confundir na TV).
@@ -523,7 +528,7 @@ function loadState() {
 // ---------- HTTP ----------
 const PUBLIC = path.join(__dirname, 'public');
 const SHARED = path.join(__dirname, 'shared');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.woff2': 'font/woff2' };
 // Cabeçalhos de segurança em toda resposta. A CSP só libera a própria origem;
 // 'unsafe-inline' porque o index/tv têm <script> e <style> embutidos (nomes etc. já saem escapados).
 // media-src com mediastream:/blob: é a imagem da câmera no leitor de QR do celular (public/qr-scan.js).
@@ -541,7 +546,8 @@ function secHeaders(extra) {
   }, extra || {});
 }
 function serve(res, fp) {
-  res.writeHead(200, secHeaders({ 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }));
+  const cache = path.extname(fp) === '.jpg' ? 'public, max-age=2592000' : 'no-cache';   // capas têm ?v= no endereço
+  res.writeHead(200, secHeaders({ 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': cache }));
   fs.createReadStream(fp).pipe(res);
 }
 function notFound(res) { res.writeHead(404, secHeaders({ 'Content-Type': 'text/plain' })); res.end('404'); }

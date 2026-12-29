@@ -218,8 +218,9 @@ function priv(w, slot) {
   const p = w.ps.find(q => q.id === slot), me = cur(w) === p; if (!p) return { mode: 'idle' };
   const st = w.lv === 'zerar' ? 'Faltam ' + p.left : w.lv === 'relogio' ? (p.at > w.goalN ? 'Completou' : 'Seu alvo: ' + p.at) : p.pts + (p.pts === 1 ? ' ponto' : ' pontos');
   if (w.result || !me) return { mode: 'idle', big: w.result ? 'FIM' : 'VEZ DE ' + String(cur(w).name).toUpperCase().slice(0, 14), status: st, msg: w.result ? '' : 'Já já é você', ev: p.ev };
-  const left = 3 - w.n, msg = w.ph === 'tally' || !left ? 'Rodada fechada' : w.tip ? 'Para zerar: ' + w.tip : 'Dardo ' + Math.min(3, w.n + 1) + ' de 3';
-  return p.touch ? { mode: 'point', btn: 'SEGURE E SOLTE NO VERDE', status: st, msg, bar: w.lock ? r2(w.pw) : undefined, ev: p.ev, grip: 'ball' } : { mode: 'throw', auto: -1, btn: w.lock ? 'JOGUE PARA A FRENTE' : 'MIRE E SEGURE', status: st, msg, ev: p.ev };
+  const left = 3 - w.n, msg = w.ph === 'tally' || !left ? 'Rodada fechada.' : w.tip ? 'Para zerar: ' + w.tip + '.' : 'Dardo ' + Math.min(3, w.n + 1) + ' de 3.';
+  const prop = { n: Math.max(0, left), z: ZONE };
+  return p.touch ? { mode: 'point', btn: 'SEGURE E SOLTE NO VERDE', status: st, msg, bar: w.lock ? r2(w.pw) : undefined, prop, ev: p.ev } : { mode: 'throw', auto: -1, btn: w.lock ? 'JOGUE PARA A FRENTE' : 'MIRE E SEGURE', status: st, msg, prop, ev: p.ev };
 }
 
 module.exports = {

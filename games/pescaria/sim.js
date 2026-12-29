@@ -256,7 +256,7 @@ function bot(w, slot, skill) {
   p.plan = {}; return out;
 }
 const text = (w, p) => (w.level === 'encomenda' ? p.score + (p.score === 1 ? ' ponto' : ' pontos') : kgText(p.score));
-const LABEL = { aim: ['Segure e arremesse', 'Segure, balance para a frente e solte.'], cast: ['Lá vai!', ''], wait: ['Espere…', 'Tremidinha não vale. Puxe só na tremida forte!'], hook: ['PUXE!', 'Balance para cima, já!'] };
+const LABEL = { aim: ['Segure e arremesse', 'Segure, balance para a frente e solte.', 'Arraste para baixo e jogue para cima.'], cast: ['Lá vai!', ''], wait: ['Espere…', 'Tremidinha não vale. Puxe só na tremida forte!'], hook: ['PUXE!', 'Balance para cima, já!', 'Passe o dedo para cima, já!'] };
 module.exports = {
   levels: [
     { id: 'lagoa', name: 'Lagoa', short: 'Ganha quem juntar mais quilos até o tempo acabar.', solo: true, how: ['Segure, balance para a frente e solte. Mais força, mais longe, e lá no fundo mora peixe grande.', 'Tremeu forte? Puxe para cima. Depois segure (ou gire como manivela) para enrolar.', 'Linha vermelha: pare de enrolar e incline contra o peixe. Sombra dourada vale ouro!'] },
@@ -275,12 +275,12 @@ module.exports = {
     ice: w.ice ? { n: w.round, of: w.rounds, st: w.r.st, seal: r2(w.r.seal) } : null, txt: w.ps.map(p => text(w, p)),
   }),
   private: (w, slot) => {
-    const p = P(w, slot), base = { status: text(w, p), ev: p.ev };
-    if (w.ice) { const st = w.r.st; return Object.assign(base, st === 'show' || p.burn || p.react ? { mode: 'idle', big: p.kg ? kgText(p.kg) : p.note || 'Espere', msg: p.kg ? SP[p.k][0] : p.burn ? 'Espere a próxima rodada.' : '' } : { mode: 'swing', btn: st === 'bite' ? 'PUXE!' : 'Quieto…', msg: st === 'bite' ? '' : 'Puxe só na tremida forte.' }); }
+    const p = P(w, slot), base = { status: text(w, p), ev: p.ev, prop: { s: w.ice ? (w.r.st === 'bite' ? 'hook' : 'wait') : p.st, d: p.st === 'reel' && p.run ? -p.dir : 0 } };
+    if (w.ice) { const st = w.r.st; return Object.assign(base, st === 'show' || p.burn || p.react ? { mode: 'idle', big: p.kg ? kgText(p.kg) : p.note || 'Espere', msg: p.kg ? SP[p.k][0] : p.burn ? 'Espere a próxima rodada.' : '' } : { mode: 'swing', btn: st === 'bite' ? 'PUXE!' : 'Quieto…', msg: st === 'bite' ? '' : 'Puxe só na tremida forte.', tmsg: st === 'bite' ? 'Passe o dedo para cima, já!' : 'Tremeu forte? Passe o dedo para cima.' }); }
     if (p.st === 'show') return Object.assign(base, { mode: 'idle', big: kgText(p.kg), msg: SP[p.k][0] + '!' });
     if (p.st === 'fail') return Object.assign(base, { mode: 'idle', big: p.note || 'Fugiu', msg: '' });
     if (w.over && p.st !== 'reel' && p.st !== 'hook') return Object.assign(base, { mode: 'idle', big: 'Tempo!', msg: '' });
-    if (p.st === 'reel') return Object.assign(base, { mode: 'tilt', swing: true, btn: p.tn > .9 ? 'SOLTE!' : 'Segure e enrole', bar: r2(clamp(p.tn, 0, 1)), msg: w.sharks.some(s => s.who === slot) ? (p.touch ? 'Tubarão! Solte e aperte de novo!' : 'Tubarão! Balance forte!') : p.run ? 'Incline para a ' + (p.dir > 0 ? 'esquerda' : 'direita') + '!' : p.touch ? 'Barra cheia? Solte!' : 'Ou gire como manivela.' });
-    return Object.assign(base, { mode: p.st === 'aim' ? 'throw' : 'swing', btn: LABEL[p.st][0], msg: LABEL[p.st][1] });
+    if (p.st === 'reel') return Object.assign(base, { mode: 'tilt', swing: true, reel: true, pads: p.touch ? [{ id: 'l', t: '◀' }, { id: 'r', t: '▶' }] : undefined, btn: p.tn > .9 ? 'SOLTE!' : 'Gire a manivela', bar: r2(clamp(p.tn, 0, 1)), msg: w.sharks.some(s => s.who === slot) ? (p.touch ? 'Tubarão! Solte e aperte de novo!' : 'Tubarão! Balance forte!') : p.run ? (p.touch ? 'Segure a seta para a ' : 'Incline para a ') + (p.dir > 0 ? 'esquerda' : 'direita') + '!' : 'Rode o dedo na tela. Barra cheia? Solte!' });
+    return Object.assign(base, { mode: p.st === 'aim' ? 'throw' : 'swing', btn: LABEL[p.st][0], msg: LABEL[p.st][1], tmsg: LABEL[p.st][2] });
   },
 };

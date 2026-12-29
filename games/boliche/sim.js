@@ -305,6 +305,6 @@ module.exports = {
     const p = w.ps[slot], mine = w.cur === slot, status = p.tot + ' pontos · quadro ' + (w.f + 1) + ' de ' + w.n;
     if (w.st !== 'aim' || !mine) return { mode: 'idle', big: mine && w.st === 'roll' ? 'Lá vai!' : 'Aguarde', status, msg: mine ? '' : w.st === 'end' ? 'Fim de jogo!' : 'Vez de ' + me(w).name + '.', ev: p.ev };
     const point = p.touch && w.stage !== 'go';
-    return { mode: point ? 'point' : 'throw', btn: point ? (w.stage === 'pos' ? 'Pronto, mirar' : 'Pronto, jogar') : w.held ? 'Jogue e solte!' : 'Segure e jogue', status, msg: p.touch ? HINT[w.stage] + '.' : w.held ? '' : HINT[w.stage] + '. Toque rápido: ' + (w.stage === 'pos' ? 'mirar.' : 'mudar o lugar.'), ev: p.ev };
+    return { mode: point ? 'point' : 'throw', btn: point ? (w.stage === 'pos' ? 'Pronto, mirar' : 'Pronto, jogar') : w.held ? 'Jogue e solte!' : 'Segure e jogue', status, tmsg: { pos: 'Arraste para escolher o lugar.', ang: 'Arraste para mirar.', go: 'Arraste para baixo e jogue para cima.' }[w.stage], msg: p.touch ? HINT[w.stage] + '.' : w.held ? '' : HINT[w.stage] + '. Toque rápido: ' + (w.stage === 'pos' ? 'mirar.' : 'mudar o lugar.'), ev: p.ev };
   },
 };

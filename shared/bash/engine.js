@@ -43,7 +43,7 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 module.exports = function bashGame(meta, Sim) {
   return {
-    meta: Object.assign({ category: 'acao', minPlayers: 1, maxPlayers: 4, spectators: true }, meta),
+    meta: Object.assign({ category: 'acao', control: 'botoes', minPlayers: 1, maxPlayers: 4, spectators: true }, meta),
     sim: Sim,
     create(api) {
       let phase = 'setup', matchId = crypto.randomUUID(), error = '';

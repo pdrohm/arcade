@@ -76,60 +76,90 @@ body.phone .color2.taken { opacity:.35; box-shadow:none; cursor:not-allowed; }
 body.phone .enter-btn { margin-top:6px; }
 
 /* ---------- biblioteca ---------- */
-body.phone .lib-top { display:flex; flex-direction:column; gap:12px; }
-body.phone .lib-top .page-title { font-size:34px; }
-body.phone .lib-search-row { display:flex; gap:10px; }
+body.phone .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+body.phone .lib-top { display:flex; gap:10px; }
+body.phone .lib-view { display:flex; flex:none; border:3px solid #0f0f14; background:#fff; }
+body.phone .lib-view button { width:44px; height:42px; padding:0; display:flex; align-items:center; justify-content:center; border:0; background:transparent; color:#0f0f14; cursor:pointer; }
+body.phone .lib-view button.sel { background:#0f0f14; color:#ffce1f; }
 body.phone .lib-search-box { flex:1; min-width:0; height:48px; display:flex; align-items:center; gap:8px; padding:0 12px; background:#fff; border:3px solid #0f0f14; }
 body.phone .lib-search-box svg { flex:none; }
 body.phone .lib-search-box:focus-within { box-shadow:4px 4px 0 #ffce1f; }
 body.phone .lib-search { border:0; padding:0; height:100%; background:transparent; font-size:16px; font-weight:600; -webkit-appearance:none; appearance:none; min-width:0; }
 body.phone .lib-search:focus { box-shadow:none; }
-body.phone .surprise-btn { height:48px; padding:0 13px; display:flex; align-items:center; gap:7px; flex:none; background:#ffce1f; border:3px solid #0f0f14; box-shadow:4px 4px 0 #0f0f14; color:#0f0f14; font:900 14px 'Archivo',sans-serif; font-stretch:115%; text-transform:uppercase; cursor:pointer; }
-body.phone .surprise-btn:active { transform:translate(3px,3px); box-shadow:1px 1px 0 #0f0f14; }
+body.phone .lib-nav { display:flex; flex-direction:column; gap:12px; }
+body.phone .lib-nav[hidden] { display:none; }
 
-/* categorias: faixas coloridas com pontinhos; toque filtra, toque de novo limpa */
-body.phone .cats { display:flex; flex-direction:column; gap:10px; margin-top:4px; }
-body.phone .cat { height:62px; display:flex; align-items:center; gap:12px; padding:0 16px; border:3px solid #0f0f14; box-shadow:5px 5px 0 #0f0f14; color:#0f0f14; text-align:left; cursor:pointer; font-family:inherit; transition:transform .06s, box-shadow .06s, opacity .1s; }
-body.phone .cat:active { transform:translate(4px,4px); box-shadow:1px 1px 0 #0f0f14; }
-body.phone .cat.sel { transform:translate(4px,4px); box-shadow:0 0 0 #0f0f14; outline:3px solid #0f0f14; outline-offset:3px; }
-body.phone .cat.dim { opacity:.4; }
-body.phone .cat-name { flex:1; font-size:19px; line-height:1; }
-body.phone .cat-name small { display:block; margin-top:5px; font-size:10px; letter-spacing:.08em; text-transform:none; font-stretch:100%; }
-body.phone .cat-num { display:flex; flex-direction:column; align-items:flex-end; }
-body.phone .cat-num .pix { font-size:28px; line-height:.9; }
-body.phone .cat-num .mono { font-size:10px; letter-spacing:.08em; }
+/* "Celular é o controle": o botão é um controle, com um lado azul e outro vermelho */
+body.phone .ctl { display:flex; align-items:stretch; height:76px; padding:0; border:3px solid #0f0f14; border-radius:24px; overflow:hidden; background:#fff; box-shadow:5px 5px 0 #0f0f14; color:#0f0f14; font-family:inherit; text-align:center; cursor:pointer; }
+body.phone .ctl:active { transform:translate(4px,4px); box-shadow:1px 1px 0 #0f0f14; }
+body.phone .ctl.on { background:#ffce1f; }
+body.phone .joy { width:52px; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; }
+body.phone .joy.l { background:#3db4f2; border-right:3px solid #0f0f14; }
+body.phone .joy.r { background:#f0443a; border-left:3px solid #0f0f14; }
+body.phone .joy i { width:22px; height:22px; border-radius:50%; background:#0f0f14; }
+/* quatro botões redondos em cruz */
+body.phone .joy b { width:7px; height:7px; margin:8px 0; border-radius:50%; background:transparent; box-shadow:0 -8px #0f0f14, 8px 0 #0f0f14, 0 8px #0f0f14, -8px 0 #0f0f14; }
+body.phone .ctl-txt { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:0 8px; }
+body.phone .ctl-txt .disp { font-size:17px; line-height:1; }
+body.phone .ctl-txt small { font-size:12.5px; font-weight:600; line-height:1.2; }
 
-/* cartão de jogo: capa colorida com glifo + nome + faixa de jogadores */
-body.phone .gcard { display:flex; flex-direction:column; padding:0; background:#fff; border:3px solid #0f0f14; box-shadow:5px 5px 0 #0f0f14; color:#0f0f14; text-align:left; cursor:pointer; font-family:inherit; min-width:0; }
-body.phone .gcard:active { transform:translate(4px,4px); box-shadow:1px 1px 0 #0f0f14; }
-body.phone .gcover { position:relative; height:104px; display:flex; align-items:center; justify-content:center; font-size:42px; line-height:1; border-bottom:3px solid #0f0f14; white-space:nowrap; overflow:hidden; }
-body.phone .gwarn { position:absolute; top:6px; left:6px; padding:3px 6px; background:#0f0f14; color:#f1f0ea; font-size:10px; letter-spacing:.06em; }
-body.phone .gbody { padding:8px 10px 10px; display:flex; flex-direction:column; gap:4px; }
-body.phone .gname { font-size:15px; font-weight:800; line-height:1.1; }
-body.phone .gmeta { display:flex; align-items:center; gap:6px; font-size:11px; color:#55555e; }
-body.phone .gsq { width:9px; height:9px; border:1.5px solid #0f0f14; flex:none; }
-body.phone .gcard.off .gcover { opacity:.55; }
-body.phone .gcard.mini { width:150px; flex:none; }
-body.phone .gcard.mini .gcover { height:110px; font-size:44px; }
-
-body.phone section.now, body.phone section.all { display:flex; flex-direction:column; gap:12px; }
-body.phone section.now { margin-top:8px; }
-body.phone .now-row { display:flex; gap:12px; overflow-x:auto; margin:0 -16px; padding:2px 16px 10px; scroll-snap-type:x proximity; scrollbar-width:none; }
-body.phone .now-row::-webkit-scrollbar { display:none; }
-body.phone .now-row .gcard { scroll-snap-align:start; }
-body.phone .all { margin-top:8px; }
-body.phone .shelf2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 12px; padding-bottom:6px; }
-
-/* filtros e ordem: fichas quadradas */
-body.phone .lib-chips { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
-body.phone .lib-chip { height:34px; padding:0 10px; border:2.5px solid #0f0f14; background:#fff; color:#0f0f14; font-size:11.5px; text-transform:uppercase; cursor:pointer; }
+/* categorias: uma fila que rola para o lado */
+body.phone .lib-cats { display:flex; gap:8px; overflow-x:auto; margin:0 -16px; padding:2px 16px; scrollbar-width:none; }
+body.phone .lib-cats::-webkit-scrollbar { display:none; }
+body.phone .lib-chips { display:flex; flex-wrap:wrap; gap:8px; }
+body.phone .lib-chip { flex:none; min-height:42px; padding:0 13px; display:inline-flex; align-items:center; gap:7px; border:2.5px solid #0f0f14; background:#fff; color:#0f0f14; font:700 14px 'Archivo',sans-serif; white-space:nowrap; cursor:pointer; }
+body.phone .lib-chip i { width:12px; height:12px; border:2px solid #0f0f14; }
 body.phone .lib-chip:active { transform:translate(2px,2px); }
 body.phone .lib-chip.sel { background:#0f0f14; color:#ffce1f; }
-body.phone .lib-sort-l { font-size:11px; margin-right:2px; }
+
+body.phone .seta { transition:transform .15s; }
+body.phone [aria-expanded=true] .seta { transform:rotate(180deg); }
+body.phone #lib-results { display:flex; flex-direction:column; gap:14px; }
+body.phone .lib-bar { display:flex; align-items:center; justify-content:space-between; min-height:42px; }
+body.phone .lib-count { font-size:15px; font-weight:700; }
+body.phone .lib-filters { display:flex; flex-direction:column; gap:10px; }
+body.phone .lib-filters h2 { margin:0; font-size:15px; font-weight:800; }
+body.phone .lib-filters .lib-chips + h2 { margin-top:6px; }
+body.phone .lib-more { margin:12px 0 0; font-size:20px; line-height:1; }
 body.phone .lib-empty { text-align:center; }
 body.phone .lib-empty .btn { margin-top:12px; }
 
-/* QR da sala no celular (biblioteca): outro celular lê direto desta tela */
+/* cartão de jogo. Lista = dois por linha; capas (.big) = um por linha, com a foto grande */
+body.phone .shelf2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 12px; }
+body.phone .shelf2.capas { grid-template-columns:minmax(0,1fr); gap:20px; }
+body.phone .gcard { display:flex; flex-direction:column; padding:0; background:#fff; border:3px solid #0f0f14; box-shadow:5px 5px 0 #0f0f14; color:#0f0f14; text-align:left; cursor:pointer; font-family:inherit; min-width:0; }
+body.phone .gcard:active { transform:translate(4px,4px); box-shadow:1px 1px 0 #0f0f14; }
+body.phone .gcover { position:relative; width:100%; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center; font-size:42px; line-height:1; border-bottom:3px solid #0f0f14; white-space:nowrap; overflow:hidden; }
+body.phone .gcover img { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; display:block; }
+body.phone .gwarn { position:absolute; z-index:1; top:8px; left:8px; padding:4px 7px; background:#0f0f14; color:#ffce1f; font-size:12px; font-weight:700; }
+body.phone .gbody { padding:8px 10px 10px; display:flex; flex-direction:column; gap:5px; flex:1; }
+body.phone .gname { font-size:15px; font-weight:800; line-height:1.1; }
+body.phone .gmeta { margin-top:auto; display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:#55555e; }
+body.phone .gsq { width:11px; height:11px; border:2px solid #0f0f14; flex:none; }
+body.phone .gctl { margin-left:auto; display:inline-flex; align-items:center; gap:5px; color:#0f0f14; font-weight:700; }
+body.phone .gctl svg { display:block; }
+body.phone .gcard.off .gcover img { opacity:.5; }
+body.phone .gcard.big .gcover { font-size:84px; }
+body.phone .gcard.big .gbody { padding:12px 14px 13px; gap:7px; }
+body.phone .gcard.big .gname { font-size:25px; line-height:.95; }
+body.phone .gcard.big .gtag { font-size:15px; font-weight:500; line-height:1.3; }
+
+/* barra fixa: Jogos · Sortear · Sala. Some com o teclado aberto, para sobrar tela na busca */
+body.phone .tabbar, body.phone .startbar { position:fixed; z-index:40; left:0; right:0; bottom:0; display:flex; background:#f1f0ea; border-top:3px solid #0f0f14; padding-bottom:env(safe-area-inset-bottom); }
+body.phone .tab { flex:1; min-width:0; height:62px; padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; border:0; background:transparent; color:#0f0f14; font:800 13px 'Archivo',sans-serif; cursor:pointer; }
+body.phone .tab svg { height:20px; width:auto; }
+body.phone .tab.sel { background:#0f0f14; color:#ffce1f; }
+body.phone .tab.lucky { background:#ffce1f; border-left:3px solid #0f0f14; border-right:3px solid #0f0f14; }
+body.phone .tab:active { opacity:.7; }
+body.phone:has(.lib-search:focus) .tabbar { display:none; }
+body.phone:has(.tabbar, .startbar) #app { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+body.phone:has(.tabbar, .startbar) .toast { bottom:calc(88px + env(safe-area-inset-bottom)); }
+body.phone .startbar { gap:12px; padding:10px 16px calc(14px + env(safe-area-inset-bottom)); }
+body.phone .startbar .btn { margin:0; }
+body.phone .startbar .again-btn { flex:none; width:64px; padding:0; display:flex; align-items:center; justify-content:center; background:#ffce1f; }
+body.phone .startbar .start-btn { flex:1; }
+
+/* QR da sala no celular (aba Sala): outro celular lê direto desta tela */
 body.phone .phone-qr { display:flex; flex-direction:column; align-items:center; gap:10px; }
 body.phone .phone-qr-list { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
 body.phone .phone-qr-item svg { display:block; width:220px; height:220px; margin:0 auto; background:#fff; border:3px solid #0f0f14; }
@@ -137,6 +167,11 @@ body.phone .phone-qr-item .mono { margin:6px 0 0; font-size:12px; }
 body.phone .phone-qr-code { font-size:44px; line-height:1; letter-spacing:.12em; padding:6px 14px; background:#ffce1f; border:3px solid #0f0f14; }
 
 /* ---------- detalhe do jogo ---------- */
+body.phone .hero-pic { margin:-20px -16px 0; }
+body.phone .hero-pic + .hero { margin-top:-16px; }
+body.phone .hero.foto { min-height:0; padding:16px; }
+body.phone .ctl-line { display:flex; align-items:center; gap:12px; font-size:15px; line-height:1.35; }
+body.phone .ctl-line svg { flex:none; width:32px; height:29px; }
 body.phone .hero { margin:-20px -16px 0; min-height:220px; padding:18px 16px; display:flex; align-items:flex-end; justify-content:space-between; gap:12px; border-bottom:3px solid #0f0f14; }
 body.phone .hero-txt { min-width:0; flex:1; }
 body.phone .hero h1 { margin:0; line-height:.92; overflow-wrap:break-word; }
@@ -170,6 +205,5 @@ body.phone .players + .sub { margin-top:4px; }
   body.phone .room-chip { padding:0 8px; gap:6px; }
   body.phone .room-code { font-size:46px; }
   body.phone .colors2 { gap:8px; }
-  body.phone .surprise-btn { padding:0 10px; }
-  body.phone .gcard.mini { width:140px; }
+  body.phone .ctl-txt .disp { font-size:15px; }
 }

@@ -12,7 +12,7 @@ const listed = maps => maps.map(m => ({ id: m.id, name: m.name }));
 const TRACKS = { race: listed(W.RACES), battle: listed(W.BATTLES) };
 module.exports = {
   meta: {
-    id: 'kart', name: 'KART', category: 'acao', glyph: '»', emoji: '🏎️',
+    id: 'kart', name: 'KART', category: 'acao', control: 'botoes', glyph: '»', emoji: '🏎️',
     tagline: 'Acelere, pule, derrape e dispute. Seu celular é o controle.',
     art: 'linear-gradient(180deg,#58c8f5 0,#9fdcfb 48%,#7fd35b 48.5%,#4aa848 100%)',
     minPlayers: 1, maxPlayers: 4, spectators: true,   // até 4 pilotos; quem sobra assiste e entra na próxima largada

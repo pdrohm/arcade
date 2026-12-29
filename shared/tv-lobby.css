@@ -94,6 +94,8 @@ body.tv[data-screen="library"] .conn.off::before { background:#f0443a; animation
 .tvl-track.drift { animation:tvl-drift 60s linear infinite; }   /* a duração real vem do JS (animation-duration) */
 .tvl-poster { position:relative; width:12.29rem; flex:none; margin-right:1.15rem; background:#fff; border:.21rem solid #0f0f14; box-shadow:.42rem .42rem 0 #0f0f14; display:flex; flex-direction:column; transition:background .4s; }
 .tvl-cover { height:7.81rem; flex:none; display:flex; align-items:center; justify-content:center; font-size:3.33rem; font-weight:700; line-height:1; border-bottom:.21rem solid #0f0f14; color:#0f0f14; white-space:nowrap; overflow:hidden; transition:opacity .5s; }
+.tvl-cover { position:relative; }
+.tvl-cover img, .tvl-ocover img { position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; }
 .tvl-pbody { flex:1; display:flex; flex-direction:column; padding:.63rem .73rem .73rem; min-height:0; }
 .tvl-gname { font-size:1.25rem; font-weight:800; line-height:1.05; overflow:hidden; max-height:2.63rem; }
 .tvl-req { margin-top:auto; padding-top:.31rem; display:flex; align-items:center; font-size:.83rem; color:#55555e; text-transform:uppercase; letter-spacing:.02em; white-space:nowrap; }
@@ -131,6 +133,15 @@ body.tv[data-screen="library"] .conn.off::before { background:#f0443a; animation
 .tvl-ocard { width:19.79rem; height:27.6rem; flex:none; background:#fff; border:.31rem solid #0f0f14; box-shadow:.94rem .94rem 0 #0f0f14; -webkit-transform:rotate(-4deg); transform:rotate(-4deg); display:flex; flex-direction:column; justify-content:space-between; padding:1.35rem; animation:tvl-deal .55s cubic-bezier(.2,1.2,.3,1) both; }
 .tvl-ocard span { font-size:5rem; font-weight:700; line-height:1; white-space:nowrap; }
 .tvl-ocard .tvl-ocard-r { align-self:flex-end; -webkit-transform:rotate(180deg); transform:rotate(180deg); }
+/* com foto: a capa do jogo no lugar da carta */
+.tvl-ocover { position:relative; width:36rem; height:20.25rem; flex:none; display:flex; align-items:center; justify-content:center; background:#fff; border:.31rem solid #0f0f14; box-shadow:.94rem .94rem 0 #0f0f14; font-size:8rem; font-weight:700; -webkit-transform:rotate(-2deg); transform:rotate(-2deg); overflow:hidden; animation:tvl-rise .55s cubic-bezier(.2,.8,.2,1) both; }
+.tvl-ocover + .tvl-oinfo { max-width:46rem; margin-left:3.6rem; }
+.tvl-ocover + .tvl-oinfo .tvl-otags span { font-size:1.12rem; padding:.52rem .7rem; }
+.tvl-ocover + .tvl-oinfo .tvl-oname { margin-top:2.6rem; }
+.tvl-ocover + .tvl-oinfo .tvl-oname.xl { font-size:9.5rem; }
+.tvl-ocover + .tvl-oinfo .tvl-oname.l { font-size:7rem; }
+.tvl-ocover + .tvl-oinfo .tvl-oname.m { font-size:5.4rem; }
+.tvl-ocover + .tvl-oinfo .tvl-oname.s { font-size:4.4rem; }
 .tvl-oinfo { display:flex; flex-direction:column; align-items:flex-start; margin-left:4.17rem; max-width:51rem; min-width:0; }
 .tvl-oinfo > * + * { margin-top:1.35rem; }
 .tvl-who { display:flex; align-items:center; animation:tvl-rise .5s .15s cubic-bezier(.2,.8,.2,1) both; }
@@ -142,8 +153,8 @@ body.tv[data-screen="library"] .conn.off::before { background:#f0443a; animation
 .tvl-oname.l { font-size:9rem; }
 .tvl-oname.m { font-size:6.4rem; line-height:.9; }
 .tvl-oname.s { font-size:5rem; line-height:.92; }
-.tvl-otags { display:flex; animation:tvl-rise .5s .45s cubic-bezier(.2,.8,.2,1) both; }
-.tvl-otags span { background:#fff; border:.21rem solid #0f0f14; padding:.52rem .94rem; font-size:1.35rem; text-transform:uppercase; }
+.tvl-otags { display:flex; flex-wrap:wrap; animation:tvl-rise .5s .45s cubic-bezier(.2,.8,.2,1) both; }
+.tvl-otags span { background:#fff; border:.21rem solid #0f0f14; padding:.52rem .94rem; font-size:1.35rem; text-transform:uppercase; white-space:nowrap; }
 .tvl-otags span + span { margin-left:.94rem; }
 .tvl-ogo { font-size:1.46rem; text-transform:uppercase; animation:tvl-rise .5s .6s both; }
 .tvl-ogo b { font-size:2.29rem; font-weight:700; margin-left:.3rem; }

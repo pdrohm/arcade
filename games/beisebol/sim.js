@@ -357,12 +357,12 @@ module.exports = {
   },
   private: (w, slot) => {
     const p = w.ps[slot], out = { mode: 'swing', btn: 'Rebata!', status: text(w, p), msg: '', ev: p.ev };
-    if (w.lv === 'derby' || w.lv === 'alvos') { out.status += ' · bola ' + w.no + '/' + w.tot; out.msg = w.no < 3 ? 'Olhe para a TV e balance quando os anéis se juntarem.' : ''; return out; }
+    if (w.lv === 'derby' || w.lv === 'alvos') { out.status += ' · bola ' + w.no + '/' + w.tot; if (w.no < 3) { out.msg = 'Olhe para a TV e balance quando os anéis se juntarem.'; out.tmsg = 'Olhe para a TV. Passe o dedo quando os anéis se juntarem.'; } return out; }
     const run = w.st === 'fly' && w.run && !w.run.safe;
-    if (slot === w.bat) { if (run) { out.btn = 'PARAR'; out.msg = 'Toque para parar antes de a bola voltar.'; } else out.msg = 'Sua vez de rebater.'; return out; }
+    if (slot === w.bat) { if (run) { out.btn = 'PARAR'; out.msg = out.tmsg = 'Toque para parar antes de a bola voltar.'; } else out.msg = 'Sua vez de rebater.'; return out; }
     if (slot === w.pit) {
       if (w.st === 'aim' && !w.throwAt) return Object.assign(out, { mode: 'throw', auto: -1, btn: 'Segure e jogue', msg: 'Forte = rápida. De lado = curva. De baixo para cima = maluca.' });
-      if (run && !w.run.back) { out.btn = 'CORRA!'; out.msg = 'Balance rápido para buscar a bola.'; return out; }
+      if (run && !w.run.back) { out.btn = 'CORRA!'; out.msg = 'Balance rápido para buscar a bola.'; out.tmsg = 'Passe o dedo bem rápido para buscar a bola.'; return out; }
     }
     return Object.assign(out, { mode: 'idle', btn: '', msg: slot === w.pit ? 'Boa! Olhe para a TV.' : 'Torça! Sua vez já chega.' });
   },

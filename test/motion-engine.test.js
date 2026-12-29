@@ -53,7 +53,7 @@ test('arremesso: sai ao soltar; com auto sai no fim do golpe', () => {
 // ---- motor com um jogo mínimo ----
 const Mini = {
   levels: [{ id: 'a', name: 'A', short: 'a', how: ['x'] }, { id: 'b', name: 'B', short: 'b', how: ['x'], solo: true }], seats: 3, cpu: { min: 1, max: 2, def: 0 }, length: { label: 'N', values: [1, 2], def: 1 },
-  create: (e, o) => ({ n: e.map(() => 0), sw: e.map(() => 0), o, seen: [] }), step(w, ins) { ins.forEach((i, s) => { if (i.press) w.n[s]++; if (i.swing) w.sw[s]++; if (i.taps) w.seen.push(i.taps); }); if (w.end) w.result = { order: [0], winners: [0], scores: { 0: 'x' } }; },
+  create: (e, o) => ({ n: e.map(() => 0), sw: e.map(() => 0), o, seen: [] }), step(w, ins) { w.drag = ins[0].drag; ins.forEach((i, s) => { if (i.press) w.n[s]++; if (i.swing) w.sw[s]++; if (i.taps) w.seen.push(i.taps); }); if (w.end) w.result = { order: [0], winners: [0], scores: { 0: 'x' } }; },
   bot: () => ({ press: true }), turn: w => (w.turnOf === undefined ? -1 : w.turnOf), snapshot: w => ({ n: w.n }), private: () => ({ mode: 'swing' }),
 };
 function room(n, tv = 1) {
@@ -74,6 +74,7 @@ test('partida: pronto, contagem, entradas sem repetição, queda da vez, pódio 
   for (let i = 0; i < 4; i++) { send({ h: 1, s: [5, .5, 3, 4, 9], k: 'l' }); await wait(); } send({}); await wait();
   assert.equal(w.n[0], 1); assert.equal(w.sw[0], 1, 'o mesmo golpe reenviado conta uma vez'); assert.deepEqual(w.seen, ['l']);
   send({ y: NaN, ax: 'x', s: [6, Infinity, null, {}, 1], u: 1e9 }); await wait(); assert.equal(w.sw[0], 2);
+  for (const [d, out] of [[.4, .4], [7, 1], [-2, 0], ['x', null], [NaN, null], [undefined, null]]) { send({ h: 1, d }); await wait(); assert.equal(w.drag, out, 'drag ' + d); } send({}); await wait();
   w.turnOf = 1; r.online.delete('p1'); assert.equal(r.v(1).me.cpu, false);
   r.players.splice(1, 1); r.g.onPlayerLeave('p1'); await wait(); assert.ok(w.n[1] > 0, 'quem saiu vira CPU');
   w.end = true; await until(() => r.g._debug.phase === 'results'); assert.deepEqual(r.v(0).final.order, [0, 1]); r.act(0, { t: 'mo-again' }); assert.equal(r.g._debug.phase, 'loading'); assert.notEqual(r.v(0).matchId, id);

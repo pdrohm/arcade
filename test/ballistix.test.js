@@ -298,7 +298,7 @@ test('cada arena cria e roda com CPUs; a bola nunca escapa; mais bolas com o tem
     const S = Sim.snapshot(w);
     assert.ok(JSON.stringify(S).length < 3000, 'snapshot pequeno');
     assert.ok(S.balls.every(b => b.id && Math.abs(Math.round(b.x * 100) - b.x * 100) < 1e-6));
-    for (const p of w.players) { const me = Sim.private(w, p.slot); assert.match(me.status, /PTS|FORA/); assert.equal(typeof me.hit, 'number'); }
+    for (const p of w.players) { const me = Sim.private(w, p.slot); assert.match(me.status, /^(\d+ PTS?|FORA)$/); assert.equal(typeof me.hit, 'number'); }
   }
 });
 

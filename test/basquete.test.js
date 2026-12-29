@@ -50,3 +50,30 @@ test('partidas só de CPU terminam em todos os modos e a melhor CPU ganha da pio
   for (const l of sim.levels) { const w = make(l.id, 2, 'Curta', true); for (let k = 0; k < 60 * 400 && !w.result; k++) { w.fx.length = 0; sim.step(w, w.ps.map(p => rest(sim.bot(w, p.slot, p.slot ? 2 : 0, 1 / 60))), 1 / 60); } assert.ok(w.result, l.id); if (l.id !== 'repete') { a += w.ps[0].pts; b += w.ps[1].pts; } }
   assert.ok(b > a);
 });
+// ---------- bola puxada com o dedo ----------
+const pullShot = (p, o) => ({ drag: p, hold: false, ...swing(p), ...o });
+test('puxada: a faixa pintada diz a verdade em todo modo, e a força do dedo não muda com o tempo', () => {
+  for (const lv of ['maquina', 'tres', 'maluca']) for (const i of lv === 'maluca' ? [0, 1, 2] : [0]) for (const k of [.12, .5, .88]) {
+    const w = make(lv, 1); run(w, 1.2); if (w.bob) w.bob.z = 99; if (lv === 'maluca') w.hoops.forEach(h => { h.a = 0; h.x0 = h.x = 0; });
+    const [lo, hi] = sim.snapshot(w).hp[i].bd, p = lo + (hi - lo) * k; assert.ok(lo > .1 && hi < 1, lv + ' ' + lo + ' ' + hi);
+    assert.ok(shot(w, 0, pullShot(p)).some(f => f.k === 'in'), `${lv} ${i} ${p.toFixed(2)} em ${lo}–${hi}`); assert.strictEqual(w.ps[0].cal, 0);
+  }
+});
+test('puxada: longe da faixa erra e o celular diz para que lado corrigir', () => {
+  for (const [side, t, m] of [[-1, 'FRACO', /mais/], [1, 'FORTE', /menos/]]) {
+    const w = make('maquina', 1), [lo, hi] = sim.snapshot(w).hp[0].bd; assert.match(sim.private(w, 0).msg, /faixa verde/);
+    const fx = []; run(w, 3.5, (q, k) => { fx.push(...w.fx.splice(0)); if (!w.ps[0].res) return k === 0 ? pullShot(side < 0 ? lo - .12 : hi + .3) : null; assert.strictEqual(w.ps[0].res.t, t); if (w.ps[0].resT < 1) assert.match(sim.private(w, 0).msg, m); return null; });
+    assert.ok(!fx.some(f => f.k === 'in')); assert.strictEqual(sim.private(w, 0).prop.n, 1); assert.strictEqual(sim.private(w, 0).prop.k, 'miss');
+  }
+});
+test('puxada: pegando fogo a faixa encolhe, e ela continua verdadeira', () => {
+  const w = make('maquina', 1), size = () => { const [a, b] = sim.private(w, 0).prop.b[0]; return b - a; }, before = size(); w.ps[0].row = 3; assert.ok(size() < before * .75);
+  const [lo, hi] = sim.private(w, 0).prop.b[0]; assert.ok(shot(w, 0, pullShot(hi - .005)).some(f => f.k === 'in')); assert.ok(shot(w, 0, pullShot(lo + .005)).some(f => f.k === 'in'));
+});
+test('puxada: soltar um instante antes da hora não perde o arremesso', () => {
+  const w = make('maquina', 1), p = need(w); run(w, .3, (q, k) => (k === 0 ? pullShot(p) : k === 12 ? pullShot(p) : null)); assert.strictEqual(w.ps[0].shots, 1); run(w, .4); assert.strictEqual(w.ps[0].shots, 2);
+});
+test('puxada: a TV recebe a força ao vivo; escolher o desafio não puxa nada', () => {
+  const w = make('maquina', 1); run(w, .2, () => ({ hold: true, drag: .4 })); assert.strictEqual(sim.snapshot(w).ps[0].pl, .4); run(w, .1); assert.strictEqual(sim.snapshot(w).ps[0].pl, null);
+  const r = make('repete', 2); r.st = 'pick'; const me = sim.private(r, r.lead); assert.strictEqual(me.mode, 'point'); assert.ok(!me.drag);
+});

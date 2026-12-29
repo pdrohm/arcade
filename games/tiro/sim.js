@@ -196,10 +196,11 @@ function snapshot(w) {
   if (w.table) s.table = w.table; return s;
 }
 const scene = w => ({ lv: w.lv, rows: ROWS.map(r => r.v), spots: SPOTS, cans: CANS, panels: PANELS, n: w.n });
+const AIM = 'Mire na TV e toque para atirar';
 function priv(w, slot) {
-  const p = w.ps[slot], g = w.sig, play = w.st === 'play' && !w.result; let msg = p.hint || 'Mire na TV e toque para atirar';
+  const p = w.ps[slot], g = w.sig, play = w.st === 'play' && !w.result; let msg = p.hint || AIM;
   if (w.st === 'end') msg = 'Fim da rodada'; else if (w.st === 'go') msg = 'Prepare a mira'; else if (g && g.st === 'wait' && !p.hint) msg = 'Espere o sinal!'; else if (p.lock > 0 && p.lock <= 5 && w.lv === 'faroeste') msg = 'Molhou! Espere um pouco';
-  const o = { mode: play ? 'point' : 'idle', btn: 'ATIRAR', status: pts(p.pts) + (w.lv === 'pratos' && play ? ' · ' + p.ammo + (p.ammo === 1 ? ' rolha' : ' rolhas') : ''), msg }; if (p.ev) o.ev = p.ev; return o;
+  const o = { mode: play ? 'point' : 'idle', btn: 'ATIRAR', status: pts(p.pts) + (w.lv === 'pratos' && play ? ' · ' + p.ammo + (p.ammo === 1 ? ' rolha' : ' rolhas') : ''), msg }; if (play && msg === AIM) o.tmsg = 'Arraste para mirar e aperte ATIRAR.'; if (w.lv === 'pratos') o.prop = { n: p.ammo }; if (p.ev) o.ev = p.ev; return o;
 }
 module.exports = {
   levels: [

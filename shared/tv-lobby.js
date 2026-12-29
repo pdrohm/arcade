@@ -144,7 +144,7 @@ window.ARCADE.tvLobby = (() => {
   // Prateleira: cartões montados uma vez; a cada estado só muda o que depende de quantos estão na sala.
   function GameShowcase(c, n) {
     const games = c.meta.games || [];
-    const key = games.map(g => g.id).join('|');
+    const key = games.map(g => g.id + (g.cover || '')).join('|');
     if (key !== gamesKey) {
       gamesKey = key;
       el.track.innerHTML = games.map(GamePreview).join('');
@@ -160,10 +160,12 @@ window.ARCADE.tvLobby = (() => {
       if (req.textContent !== txt) req.textContent = txt;
     }
   }
+  // Foto do jogo por cima do símbolo: se a imagem não carregar, o símbolo aparece no lugar.
+  const foto = g => (g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.parentNode.removeChild(this)">` : '');
   function GamePreview(g) {
     const hex = cat(g)[2];
     return `<div class="tvl-poster" data-id="${esc(g.id)}">
-      <div class="tvl-cover dots pix" style="background-color:${hex}">${esc(g.glyph || initial(g.name))}</div>
+      <div class="tvl-cover dots pix" style="background-color:${hex}">${esc(g.glyph || initial(g.name))}${foto(g)}</div>
       <div class="tvl-pbody">
         <div class="tvl-gname">${esc(g.name)}</div>
         <div class="tvl-req mono"><i style="background:${hex}"></i><b></b></div>
@@ -234,11 +236,11 @@ window.ARCADE.tvLobby = (() => {
     over.innerHTML = `<div class="tvl-over dots" style="background-color:${k[2]}">
       <div class="tvl-obar">${logo}<div class="tvl-oroom mono">Sala <span class="pix">${esc(c.room || '')}</span></div></div>
       <div class="tvl-over-in">
-        <div class="tvl-ocard"><span class="pix">${glyph}</span><span class="pix tvl-ocard-r">${glyph}</span></div>
+        ${g.cover ? `<div class="tvl-ocover pix"><span>${glyph}</span>${foto(g)}</div>` : `<div class="tvl-ocard"><span class="pix">${glyph}</span><span class="pix tvl-ocard-r">${glyph}</span></div>`}
         <div class="tvl-oinfo">
           <div class="tvl-who">${by ? `${avatar(c, by).html}<span class="disp">${esc(by.name)} escolheu</span>` : '<span class="disp">Escolhido no celular</span>'}</div>
           <h1 class="tvl-oname disp ${size}">${esc(g.name)}</h1>
-          <div class="tvl-otags">${k[1] ? `<span class="mono">${esc(k[1])}</span>` : ''}<span class="mono">${esc(range(g))}</span></div>
+          <div class="tvl-otags">${k[1] ? `<span class="mono">${esc(k[1])}</span>` : ''}<span class="mono">${esc(range(g))}</span>${g.control ? '<span class="mono">Celular é o controle</span>' : ''}</div>
           <div class="tvl-ogo mono">Peguem os celulares <span class="tvl-ogo-arrow">▸</span> começa em <b class="pix">3</b></div>
         </div>
       </div>

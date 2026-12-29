@@ -35,3 +35,21 @@ test('todos parados: termina em qualquer fase e ninguém ganha com zero', () => 
 });
 test('castelo: invasor que chega tira um coração; sem corações, acaba', () => { const w = make('castelo'); w.hearts = 1; w.items = [{ id: 99, k: 'n', x: 0, y: 0, z: 4.7, hp: 1, s: 0, f: 0, v: 2 }]; run(w, () => REST, .2); assert.strictEqual(w.hearts, 0); run(w, () => REST, 3); assert.ok(w.result); });
 test('feira: bomba tira pontos, mas nunca abaixo de zero', () => { const w = make('feira'), p = w.ps[0]; w.items = [{ id: 99, k: 'x', x: 0, y: 1.9, z: 10, vx: 0, vy: 0, r: 1, v: -3, row: 0 }]; const s = Sim.solve(w, p, 0, 1.9, 10, 1); shoot(w, () => [s.gx, s.gy], .6); assert.strictEqual(p.pts, 0); assert.ok(!w.items.some(e => e.id === 99)); });
+// ---------- a corda puxada com o dedo ----------
+const drag = (c, f) => (s, t) => { const d = f(t); return { ...REST, ax: c[0], ay: c[1], drag: d, hold: d !== null }; };
+test('dedo na corda: a corda fica onde o dedo está e volta com ele', () => {
+  const w = make('alvo'), p = w.ps[0]; run(w, () => REST, .5);
+  run(w, drag([0, 0], () => .5), .4); assert.ok(Math.abs(p.draw - .5) < .02, 'meio: ' + p.draw); assert.strictEqual(p.full, false);
+  run(w, drag([0, 0], () => 1), .4); assert.strictEqual(p.draw, 1); assert.strictEqual(p.full, true);
+  run(w, drag([0, 0], () => .4), .4); assert.ok(p.draw < .45); assert.strictEqual(p.full, false); assert.strictEqual(w.arrows.length + w.stuck.length, 0, 'não soltou');
+});
+test('dedo na corda: soltar esticada atira na mosca; soltar no começo cancela e a flecha fica', () => {
+  const w = make('alvo'), c = center(w), p = w.ps[0]; run(w, () => REST, .5); run(w, drag(c, t => Math.min(1, t * 3)), .8);
+  run(w, (s, t) => ({ ...REST, ax: c[0], ay: c[1], drag: t < .001 ? 1 : null, release: t < .001 }), .8); assert.strictEqual(p.last, 10);
+  const q = make('alvo'); run(q, () => REST, .5); run(q, drag([0, 0], () => .2), .3); run(q, (s, t) => ({ ...REST, drag: t < .001 ? .2 : null, release: t < .001 }), .3);
+  assert.strictEqual(q.ps[0].done, false); assert.strictEqual(q.ps[0].hint, 'Puxe mais!'); assert.strictEqual(q.arrows.length, 0);
+});
+test('dedo na corda: meia corda sai mais fraca do que a corda cheia', () => {
+  const v = d => { const w = make('alvo'); run(w, () => REST, .5); run(w, drag([0, 0], () => d), .4); run(w, () => ({ ...REST, drag: d, release: true }), 1 / 60); return w.arrows[0].vz; };
+  assert.ok(v(1) > v(.5) * 1.15);
+});

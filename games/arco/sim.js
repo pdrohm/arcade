@@ -1,5 +1,5 @@
 // Arco e flecha: o celular é o arco. x para a direita da TV, y para cima, z para longe. Metros.
-// Aponta = mira na tela; segura = puxa a corda; solta = flecha. A flecha cai com a distância e o vento empurra.
+// Aponta = mira na tela; o dedo desce na tela = puxa a corda (inputs.drag; CPU e teclado: segurar puxa sozinho); solta = flecha. A flecha cai com a distância e o vento empurra.
 // Todos atiram ao mesmo tempo. Alvo e Vento: 3 flechas por lugar. Feira: contra o relógio. Castelo: ondas de invasores.
 'use strict';
 const { clamp, r2, r3, wobble, rank } = require('../../shared/motion/simkit');
@@ -31,7 +31,7 @@ function setStage(w) {
   w.tgt = { x: 0, y: 1.8, z: D, r: RING[w.lv] * (wild ? 1 : 1 + s * .05), m: wild ? (s < 1 ? 0 : s % 3) : 0, k: r() * 6 };
   if (wild && s) { w.tgt.x = wobble(r) * 1.6; w.tgt.y = 1.8 + r() * .8; } w.tgt.x0 = w.tgt.x; w.tgt.y0 = w.tgt.y;
   view(w, 1.8, 0, 0, D, 5.6 + s * .22); w.stuck = []; w.shot = 0; shots(w);
-  w.say = { t: wild ? (w.wind > 0 ? 'VENTO PARA A DIREITA' : 'VENTO PARA A ESQUERDA') : D + ' METROS', s: wild ? 'Mire contra o vento' : !s ? 'Segure, mire e solte' : w.wind ? 'Mais longe e com vento' : 'Mais longe: mire mais alto', color: '#ffce1f' };
+  w.say = { t: wild ? (w.wind > 0 ? 'VENTO PARA A DIREITA' : 'VENTO PARA A ESQUERDA') : D + ' METROS', s: wild ? 'Mire contra o vento' : !s ? 'Mire, puxe a corda e solte' : w.wind ? 'Mais longe e com vento' : 'Mais longe: mire mais alto', color: '#ffce1f' };
 }
 function shots(w) { w.st = 'aim'; w.t = 0; w.slow = null; for (const p of w.ps) { p.done = false; p.last = null; p.b = null; } }
 // ---------- flecha ----------
@@ -52,7 +52,7 @@ function solve(w, p, x, y, z, draw) { let ax = x, ay = y, g; for (let i = 0; i <
 function ringOf(w, x, y) { const d = Math.hypot(x - w.tgt.x, y - w.tgt.y) / w.tgt.r; return d >= 1.03 ? 0 : clamp(10 - Math.floor(d * 10), 1, 10); }
 function fire(w, p) {
   let gx = p.gx, gy = p.gy; const q = p.log[0]; if (q && p.over < TIRED) { gx = q[0]; gy = q[1]; }   // soltar treme a mão: vale um instante antes
-  const a = launch(w, p, gx, gy, p.draw); a.id = w.ids++; a.slot = p.slot; a.age = 0; w.arrows.push(a); w.fx.push({ k: 'shoot', slot: p.slot, p: r2(p.draw) }); buzz(p, 'hit');
+  const a = launch(w, p, gx, gy, p.draw); a.id = w.ids++; a.slot = p.slot; a.age = 0; w.arrows.push(a); w.fx.push({ k: 'shoot', slot: p.slot, p: r2(p.draw) }); if (!p.finger) buzz(p, 'hit');   // com o dedo, o próprio celular já fez o barulho da corda
   p.draw = 0; p.over = 0; p.full = false; p.armed = false; p.hint = '';
   if (w.tgt) p.done = true; else p.cool = .22;
 }
@@ -60,14 +60,19 @@ function pull(w, p, i, dt) {   // mira e corda
   p.on = i.on; const k = 1 - Math.exp(-dt * 13); p.gx += (clamp(i.ax, -1.15, 1.15) - p.gx) * k; p.gy += (clamp(i.ay, -1.15, 1.15) - p.gy) * k;
   p.cool = Math.max(0, p.cool - dt); const can = !p.done && p.cool <= 0 && w.st === 'aim';
   if (!can) { p.draw = 0; p.over = 0; p.full = false; p.armed = false; p.log = []; return; }
-  if (i.hold && !p.armed) { p.armed = true; w.fx.push({ k: 'pull', slot: p.slot }); buzz(p, 'pull'); }
+  const drag = typeof i.drag === 'number' ? i.drag : null;
+  if (i.hold && !p.armed) { p.armed = true; p.finger = drag !== null; w.fx.push({ k: 'pull', slot: p.slot }); if (!p.finger) buzz(p, 'pull'); }
+  if (p.armed && drag !== null && (i.hold || i.release)) {   // a corda fica onde o dedo está; voltou o dedo, a corda afrouxa e a mão descansa
+    p.draw = i.release ? drag : p.draw + (drag - p.draw) * Math.min(1, dt * 28); if (drag > .97 && p.draw > .95) p.draw = 1;
+    if (p.draw < .9) { p.full = false; p.over = Math.max(0, p.over - dt * 2); }
+  }
   if (p.armed && i.hold) {
-    p.draw = Math.min(1, p.draw + dt / (w.lv === 'feira' ? .45 : w.lv === 'castelo' ? .6 : .85));
-    if (p.draw >= 1) { if (!p.full) { p.full = true; w.fx.push({ k: 'full', slot: p.slot }); buzz(p, 'tick'); } p.over += dt; if (p.over > TIRED) { const s = (p.over - TIRED) / 2 * .1; p.gx += Math.sin(w.time * 31 + p.slot) * s * .5; p.gy += Math.cos(w.time * 37 + p.slot) * s * .5; } }
+    if (drag === null) p.draw = Math.min(1, p.draw + dt / (w.lv === 'feira' ? .45 : w.lv === 'castelo' ? .6 : .85));
+    if (p.draw >= .97) { if (!p.full) { p.full = true; w.fx.push({ k: 'full', slot: p.slot }); if (!p.finger) buzz(p, 'tick'); } p.over += dt; if (p.over > TIRED) { const s = (p.over - TIRED) / 2 * .1; p.gx += Math.sin(w.time * 31 + p.slot) * s * .5; p.gy += Math.cos(w.time * 37 + p.slot) * s * .5; } }
   }
   p.log.push([p.gx, p.gy]); if (p.log.length > 6) p.log.shift();
   if (p.armed && (!i.hold || p.over > DROP)) {
-    if (p.draw < .3) { p.armed = false; p.draw = 0; p.hint = 'Segure mais tempo!'; buzz(p, 'tick'); } else fire(w, p);
+    if (p.draw < .3) { p.armed = false; p.draw = 0; p.hint = p.finger ? 'Puxe mais!' : 'Segure mais tempo!'; buzz(p, 'tick'); } else fire(w, p);
   }
 }
 const seg = (a, h, x, y, z) => {   // menor distância do trecho andado neste passo até um ponto
@@ -178,12 +183,12 @@ function bot(w, slot, skill, dt) {
 }
 module.exports = {
   levels: [
-    { id: 'alvo', name: 'Alvo', short: 'Alvo de anéis, cada vez mais longe.', solo: true, how: ['Aponte o celular para o alvo.', 'Segure o botão: a corda estica. Solte: a flecha voa.', 'Mais longe, a flecha cai: mire mais alto.', 'Não segure demais: a mão começa a tremer.'] },
+    { id: 'alvo', name: 'Alvo', short: 'Alvo de anéis, cada vez mais longe.', solo: true, how: ['Aponte o celular para o alvo.', 'Arraste o dedo para baixo: a corda estica. Solte: a flecha voa.', 'Mais longe, a flecha cai: mire mais alto.', 'Não segure demais: a mão começa a tremer.'] },
     { id: 'feira', name: 'Feira', short: 'Maçãs, patos e balões contra o relógio.', solo: true, how: ['Todos atiram ao mesmo tempo.', 'Maçã 2, pato 3, balão 1, pato dourado 5.', 'Bomba tira 3 pontos.', 'Acertos seguidos valem mais.'] },
     { id: 'castelo', name: 'Castelo', short: 'Segure as ondas de invasores.', solo: true, how: ['Vocês defendem o mesmo muro. Ele aguenta 5 batidas.', 'Flecha na cabeça derruba na hora.', 'Quem fizer mais pontos ganha.'] },
     { id: 'vento', name: 'Vento forte', short: 'O vento empurra e o alvo voa.', solo: true, how: ['Veja a biruta e as folhas: o vento empurra a flecha.', 'Mire para o lado contrário do vento.', 'O alvo preso nos balões também balança.'] },
   ],
-  seats: 4, cpu: { min: 0, max: 3, def: 1 }, length: { label: 'Partida', values: SIZES, def: 1 }, grip: 'bow', gripText: 'Segure o celular em pé e aponte para a TV. Segure o botão para puxar a corda e solte para atirar.', hz: 60,
+  seats: 4, cpu: { min: 0, max: 3, def: 1 }, length: { label: 'Partida', values: SIZES, def: 1 }, grip: 'bow', gripText: 'Segure o celular em pé e aponte para a TV. Arraste o dedo para baixo para puxar a corda e solte para atirar.', hz: 60,
   create, step, bot, solve, land, ringOf, toAim,
   turn: () => -1,
   snapshot: w => {
@@ -200,7 +205,7 @@ module.exports = {
   },
   private: (w, slot) => {
     const p = w.ps[slot], can = w.st === 'aim' && !p.done, status = pts(p.pts);
-    return { mode: 'point', btn: !can ? 'Espere' : p.full ? 'Solte!' : p.draw > 0 ? 'Puxando…' : 'Segure para puxar', status, msg: p.hint || (can ? 'Aponte, segure e solte.' : w.st === 'end' ? 'Fim de jogo!' : 'Olhe a TV.'), bar: Math.round(p.draw * 20) / 20, ev: p.ev };
+    return { mode: 'point', drag: true, btn: !can ? 'Espere' : p.over > TIRED ? 'Solte logo!' : p.full ? 'Solte!' : p.draw > 0 ? 'Puxando…' : p.hint || 'Puxe a corda', status, msg: can ? '' : w.st === 'end' ? 'Fim de jogo!' : 'Olhe a TV.', prop: { n: can ? 1 : 0 }, ev: p.ev };
   },
 };
 function tip(w) { const s = solve(w, w.ps[0], w.tgt.x, w.tgt.y, w.tgt.z, 1); return [r3(s.gx), r3(s.gy)]; }
