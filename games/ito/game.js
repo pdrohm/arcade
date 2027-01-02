@@ -6,7 +6,7 @@ const MAX_LIVES = 3;
 const MAX_CARDS = 16;                                   // o que cabe na TV
 const NIVEIS = { 2: [1, 2], 3: [1, 2, 3], 5: [1, 1, 2, 2, 3] };   // cartas por pessoa em cada nível
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const clean = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+const clean = t => (typeof t === 'string' ? t : '').replace(/\s+/g, ' ').trim().slice(0, 32);
 
 module.exports = {
   meta: {
@@ -95,8 +95,8 @@ module.exports = {
       action(p, msg) {
         switch (msg.t) {
           case 'config': {
-            const n = Number(msg.cfg && msg.cfg.levels);
-            if (s.phase === 'setup' && Object.prototype.hasOwnProperty.call(NIVEIS, n)) s.cfg.levels = n;
+            const n = msg.cfg && msg.cfg.levels;
+            if (s.phase === 'setup' && Number.isInteger(n) && Object.prototype.hasOwnProperty.call(NIVEIS, n)) s.cfg.levels = n;
             return;
           }
           case 'begin': if (s.phase === 'setup') begin(); return;

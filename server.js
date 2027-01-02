@@ -12,6 +12,8 @@ const QRCode = require('qrcode');
 const Avatar = require('./shared/avatar');   // boneco de cada pessoa: [olhos, boca, enfeite]
 
 const PORT = Number(process.env.PORT) || 3000;
+const VOTE_MS = Number(process.env.VOTE_MS) || 30000;   // tempo da votação para tirar alguém da sala
+const KICK_BLOCK_MS = 5 * 60 * 1000;            // quem saiu por votação espera isto para voltar
 const GRACE_MS = 2 * 60 * 1000;                 // tela bloqueada não é "sem conexão"
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;         // sala sem ninguém conectado por 3h some sozinha
 const EMPTY_TTL_MS = 2 * 60 * 1000;             // sala criada e nunca aberta (código pedido e abandonado) some rápido
@@ -220,6 +222,9 @@ function makeRoom(code) {
   const clients = new Map();      // ws -> { type:'tv'|'phone', pid, name }
   const lastSeen = new Map();     // pid -> última vez que o celular deu sinal
   let timerHandle = null;
+  let vote = null;                // votação em andamento: { id, pid, by, yes:Set, no:Set, end, timer }
+  const banned = new Map();       // pid ou segredo de quem saiu por votação -> até quando não volta
+  const lastVote = new Map();     // pid -> quando abriu a última votação (evita uma atrás da outra)
   const room = { code, clients, lastActive: Date.now() };
 
   const seen = pid => { if (pid) lastSeen.set(pid, Date.now()); };
@@ -318,6 +323,8 @@ function makeRoom(code) {
       if (!info) return recusa('Cor inválida.');
       const claimPid = String(msg.pid || '').slice(0, 40);
       const claimSid = String(msg.sid || '').slice(0, 64);
+      const until = Math.max(banned.get(claimPid) || 0, banned.get(claimSid) || 0);
+      if (until > Date.now()) return recusa(`A sala votou para tirar você. Dá para voltar em ${Math.ceil((until - Date.now()) / 60000)} min.`);
       const name = String(msg.name || '').trim().slice(0, 20) || `Jogador ${core.players.length + 1}`;
       // Segurança: o pid é PÚBLICO (todos o veem para votar/escolher). Reassumir uma vaga que já
       // tem dono exige o segredo daquela vaga (sid). Sem o segredo, o pid pedido não vale e a pessoa
@@ -354,6 +361,7 @@ function makeRoom(code) {
       if (!c || !c.pid || core.screen !== 'library') return;
       removePid(c.pid);
       c.pid = null;
+      settleVote();
       broadcast();
     },
     rename(ws, msg) {
@@ -389,6 +397,29 @@ function makeRoom(code) {
       core.event = { text: `${gone} saiu do jogo.`, color: null, at: Date.now() };
       broadcast();
     },
+    'kick-start'(ws, msg) {                          // abre a votação para tirar alguém (o voto de quem abre já conta)
+      const p = playerOf(ws), i = byPid(String(msg.pid || ''));
+      const no = text => send(ws, { t: 'error', text });
+      if (!p || i < 0 || core.players[i].pid === p.pid) return;
+      if (vote) return no('Já tem uma votação aberta.');
+      const target = core.players[i];
+      if (voters(target.pid).length < 2) return no('Precisa de pelo menos 2 pessoas votando, fora quem vai sair.');
+      const wait = (lastVote.get(p.pid) || 0) + 60000 - Date.now();
+      if (wait > 0) return no(`Espere ${Math.ceil(wait / 1000)} s para abrir outra votação.`);
+      lastVote.set(p.pid, Date.now());
+      const id = crypto.randomBytes(4).toString('hex');
+      vote = { id, pid: target.pid, by: p.pid, yes: new Set([p.pid]), no: new Set(), end: Date.now() + VOTE_MS };
+      vote.timer = setTimeout(() => { if (vote && vote.id === id) { settleVote(true); broadcast(); } }, VOTE_MS);
+      broadcast();
+    },
+    'kick-vote'(ws, msg) {
+      const p = playerOf(ws);
+      if (!vote || !p || p.pid === vote.pid || msg.id !== vote.id) return;
+      vote.yes.delete(p.pid); vote.no.delete(p.pid);
+      (msg.yes === true ? vote.yes : vote.no).add(p.pid);
+      settleVote();
+      broadcast();
+    },
     play(ws, msg) {                                  // escolher um jogo na biblioteca
       if (core.screen !== 'library') return;
       const mod = games.get(String(msg.id || ''));
@@ -407,6 +438,39 @@ function makeRoom(code) {
       broadcast();
     },
   };
+  // Vota quem está com o celular conectado agora, menos quem pode sair.
+  const voters = target => [...new Set([...clients.values()].map(c => c.pid))].filter(pid => pid && pid !== target && byPid(pid) >= 0);
+  function voteCount() {
+    const who = voters(vote.pid);
+    return { yes: who.filter(p => vote.yes.has(p)).length, no: who.filter(p => vote.no.has(p)).length, total: who.length, need: Math.max(2, Math.floor(who.length / 2) + 1) };
+  }
+  function closeVote() { clearTimeout(vote.timer); vote = null; }
+  function settleVote(timeUp) {
+    if (!vote) return;
+    const i = byPid(vote.pid);
+    if (i < 0) return closeVote();
+    const n = voteCount(), target = core.players[i];
+    if (n.yes >= n.need) {
+      closeVote();
+      const now = Date.now();
+      for (const [k, end] of banned) if (end < now) banned.delete(k);
+      for (const k of [target.pid, target.k]) if (k) banned.set(k, now + KICK_BLOCK_MS);
+      removeIndex(i);
+      lastSeen.delete(target.pid);
+      for (const [ws, c] of clients) if (c.pid === target.pid) { c.pid = null; send(ws, { t: 'kicked' }); }
+      core.event = { text: `A sala votou: ${target.name} saiu.`, color: null, at: now };
+    } else if (timeUp || n.total - n.no < n.need) {
+      closeVote();
+      for (const [ws, c] of clients) if (c.type === 'phone') send(ws, { t: 'error', text: `Votação encerrada: ${target.name} fica.` });
+    }
+  }
+  function viewVote(c) {
+    const p = vote && core.players[byPid(vote.pid)];
+    if (!p) return null;
+    const n = voteCount(), me = c && c.pid, by = core.players[byPid(vote.by)];
+    return { id: vote.id, pid: p.pid, name: p.name, color: p.color, by: by ? by.name : '', yes: n.yes, no: n.no, need: n.need, end: vote.end, ms: VOTE_MS,
+      mine: !me || byPid(me) < 0 ? 'watch' : me === vote.pid ? 'target' : vote.yes.has(me) ? 'yes' : vote.no.has(me) ? 'no' : null };
+  }
   function removeIndex(i) {
     const pid = core.players[i] && core.players[i].pid;
     core.players.splice(i, 1);
@@ -428,7 +492,7 @@ function makeRoom(code) {
       room: code,
       // só o próprio dono recebe o seu sid (para reconectar), e só no seu próprio "you".
       you: me ? { pid: me.pid, name: me.name, color: me.color, av: me.av, i: byPid(me.pid), sid: me.k } : null,
-      core: { screen: core.screen, gameId: core.gameId, players: publicPlayers, event: core.event, timerEnd: core.timerEnd, startedBy: core.startedBy || null },
+      core: { screen: core.screen, gameId: core.gameId, players: publicPlayers, event: core.event, timerEnd: core.timerEnd, startedBy: core.startedBy || null, vote: viewVote(c) },
       game: null,
     };
     if (game && typeof game.view === 'function') out.game = game.view(mePub, c ? c.type : 'unknown');
@@ -439,7 +503,7 @@ function makeRoom(code) {
   // ---------- o que o servidor usa de fora ----------
   room.touch = () => { room.lastActive = Date.now(); };
   room.attach = (ws, c) => { clients.set(ws, c); room.everAttached = true; room.touch(); };
-  room.detach = (ws) => { const c = clients.get(ws); if (!c) return; seen(c.pid); clients.delete(ws); room.touch(); broadcast(); };
+  room.detach = (ws) => { const c = clients.get(ws); if (!c) return; seen(c.pid); clients.delete(ws); room.touch(); settleVote(); broadcast(); };
   room.sendState = ws => send(ws, viewFor(clients.get(ws)));
   room.message = (ws, msg) => {
     const c = clients.get(ws);
@@ -471,7 +535,7 @@ function makeRoom(code) {
   room.playingNow = () => core.screen === 'game';
   // nomes de quem está conectado agora (para o painel ao vivo; nunca é gravado)
   room.onlineNames = () => core.players.filter(p => p.on !== false).map(p => p.name);
-  room.stop = () => { clearTimeout(timerHandle); if (game && game.destroy) game.destroy(); };
+  room.stop = () => { clearTimeout(timerHandle); if (vote) closeVote(); if (game && game.destroy) game.destroy(); };
   room.serialize = () => ({ core, gameId: core.gameId, gameState: game && typeof game.serialize === 'function' ? game.serialize() : null, lastActive: room.lastActive });
   room.restore = data => {
     if (!data || !data.core || !Array.isArray(data.core.players)) return;
@@ -804,7 +868,7 @@ wss.on('connection', (ws, req) => {
     await sendInit(ws, r);
   };
 
-  ws.on('message', async (raw) => {
+  const onMessage = async (raw) => {
     // o prefixo é olhado antes de interpretar o JSON: barato e não abre exceção para mensagens grandes
     if (!allow(ws, raw.length < 400 && String(raw).startsWith('{"t":"input"'))) return;   // acima do ritmo: descarta a mensagem
     let msg; try { msg = JSON.parse(raw); } catch { return; }
@@ -832,7 +896,9 @@ wss.on('connection', (ws, req) => {
       return msg.t === 'join' ? r.message(ws, msg) : r.sendState(ws);
     }
     if (room) room.message(ws, msg);
-  });
+  };
+  // Mensagem malformada (ex.: um objeto no lugar de um texto) não pode derrubar o servidor e todas as salas.
+  ws.on('message', raw => { onMessage(raw).catch(err => console.error('  mensagem ignorada:', err && err.stack || err)); });
   ws.on('close', () => { if (room) room.detach(ws); const n = (ipCount.get(ip) || 1) - 1; if (n <= 0) ipCount.delete(ip); else ipCount.set(ip, n); });
   ws.on('error', () => {});
 });

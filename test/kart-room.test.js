@@ -195,3 +195,58 @@ test('solo: um jogador abre o Kart e larga sozinho', { timeout: 30000 }, async t
   a.send({ t:'input', matchId, steer:0, active:true, throttle:false, drift:false, item:false, boost:false });
   await until(() => a.game.world.karts[0].vy > 0, 2000);
 });
+
+test('votação tira quem a maioria quer, bloqueia a volta, e mensagem malformada não derruba o servidor', { timeout: 30000 }, async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'arcade-vote-'));
+  const port = await freePort();
+  const server = spawn(process.execPath, ['server.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, PORT: String(port), STATE_FILE: path.join(dir, 'state.json'), STATS_KEY: 'test-only', NO_LAN: '1', VOTE_MS: '1500' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = ''; server.stdout.on('data', d => output += d); server.stderr.on('data', d => output += d);
+  const clients = [];
+  t.after(async () => { for (const c of clients) c.ws.terminate(); server.kill(); await new Promise(resolve => server.exitCode !== null ? resolve() : server.once('exit', resolve)); await rm(dir, { recursive: true, force: true }); });
+  await until(() => output.includes('ARCADE DA CASA'));
+  const add = async hello => { const c = await connect(port, hello); clients.push(c); return c; };
+  const join = (pid, color) => add({ t: 'join', room: 'VOTO', pid, name: pid, color });
+  const names = c => c.core.players.map(p => p.name).join();
+  await add({ t: 'tv', room: 'VOTO' });
+  const a = await join('ana', 'roxo'), b = await join('bia', 'ciano');
+  a.send({ t: 'kick-start', pid: 'bia' });
+  await until(() => a.errors.length);
+  assert.equal(a.core.vote, null, 'com duas pessoas, uma não tira a outra');
+  const c = await join('caio', 'amarelo'), d = await join('dani', 'verde');
+
+  // empate: 1 a favor e 2 contra, a pessoa fica
+  a.send({ t: 'kick-start', pid: 'dani' });
+  await until(() => d.core.vote);
+  assert.deepEqual([a.core.vote.mine, b.core.vote.mine, d.core.vote.mine, a.core.vote.need], ['yes', null, 'target', 2]);
+  d.send({ t: 'kick-vote', id: d.core.vote.id, yes: false });     // quem pode sair não vota
+  b.send({ t: 'kick-vote', id: b.core.vote.id, yes: false });
+  await until(() => a.core.vote.no === 1);
+  c.send({ t: 'kick-vote', id: c.core.vote.id, yes: false });
+  await until(() => a.core.vote === null);
+  assert.equal(names(a), 'ana,bia,caio,dani');
+
+  // sem votos suficientes, o tempo acaba e a pessoa fica
+  b.send({ t: 'kick-start', pid: 'dani' });
+  await until(() => a.core.vote);
+  await until(() => a.core.vote === null);
+  assert.equal(names(a), 'ana,bia,caio,dani');
+
+  // no meio de um jogo: a maioria tira, e a pessoa não volta com o mesmo celular
+  a.send({ t: 'play', id: 'ito' });
+  await until(() => a.core.screen === 'game');
+  c.send({ t: 'kick-start', pid: 'dani' });
+  await until(() => a.core.vote);
+  a.send({ t: 'kick-vote', id: a.core.vote.id, yes: true });
+  await until(() => d.you === null);
+  assert.equal(names(a), 'ana,bia,caio'); assert.equal(a.core.screen, 'game');
+  d.errors.length = 0;
+  d.send({ t: 'join', room: 'VOTO', pid: 'dani', name: 'outra', color: 'verde' });
+  await until(() => d.errors.length);
+  assert.equal(names(a), 'ana,bia,caio');
+
+  const bad = { toString: 1, valueOf: 1 };
+  a.send({ t: 'config', cfg: { levels: bad } }); a.send({ t: 'rename', name: bad }); a.send({ t: 'join', room: bad });
+  await until(() => output.includes('mensagem ignorada'));
+  a.send({ t: 'rename', name: 'Ana viva' });
+  await until(() => b.core.players[0].name === 'Ana viva');
+});

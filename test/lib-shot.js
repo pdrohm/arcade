@@ -31,6 +31,7 @@ async function openCdp(port) {
     });
     await c('Runtime.enable'); await c('Page.enable');
     await c('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!mobile });
+    if (mobile) await c('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47 } });   // app instalado no iPhone: relógio e bateria por cima da página
     await c('Emulation.setFocusEmulationEnabled', { enabled: true });
     if (boot) await c('Page.addScriptToEvaluateOnNewDocument', { source: boot });
     await c('Page.navigate', { url });
@@ -61,6 +62,7 @@ async function openCdp(port) {
   const q = e => ana.ev(e), n = () => q("document.querySelectorAll('.gcard').length"), semRolar = async w => ok(w + ' sem rolagem para o lado', await q('document.documentElement.scrollWidth<=innerWidth'));
   const foto = async f => { await sleep(350); await ana.shot(f + '.jpg'); };
   await sleep(900); const total = await n(); await foto('1-capas'); await semRolar('capas');
+  ok('perfil fica abaixo do relógio', await q("document.querySelector('.me-btn').getBoundingClientRect().top>=47"));
   ok('capas carregam', await q("(()=>{const i=document.querySelector('.gcard img');return i&&i.naturalWidth===720})()"));
   await q('scrollTo(0,520)'); await foto('2-capas-rolando');
   await q('scrollTo(0,0)'); await ana.tap('[data-a=lib-ctrl]'); ok('filtro do controle: 20 jogos', await n() === 20); await foto('3-controle');
@@ -84,6 +86,16 @@ async function openCdp(port) {
   await ana.tap('[data-a=aba][data-k=jogos]');
   await tv.shot('tv-lobby.jpg');
   await q("document.querySelector('[data-id=tenis]').click()"); await ana.tap('[data-a=jogar]'); await sleep(1500); await tv.shot('tv-escolheu.jpg');
+  // votação para tirar alguém, com o jogo aberto
+  const caio = await cdp.page('Caio', base + '/FOTO', W, H, true, me('Caio', 'amarelo'));
+  await until(() => caio.ev("!!document.querySelector('.me-btn')"), 'Caio na sala');
+  await ana.tap('[data-a=tirar-alguem]'); await foto('10-tirar-quem');
+  await q("[...document.querySelectorAll('.kick-pick .btn')].find(e=>e.textContent.includes('Bia')).click()");
+  await until(() => caio.ev("!!document.querySelector('#votekick button')"), 'votação no outro celular'); await sleep(300);
+  await caio.shot('11-votar.jpg'); await bia.shot('11-alvo.jpg'); await tv.shot('tv-votacao.jpg');
+  await caio.tap('#votekick [data-v="1"]');
+  await until(() => bia.ev("!!document.querySelector('.turnover')"), 'aviso para quem saiu'); await sleep(300); await bia.shot('12-saiu.jpg');
+  ok('quem saiu volta para a tela de entrada', await bia.ev("!document.querySelector('.me-btn')") && await q("!document.querySelector('#votekick')"));
   await sleep(2500); await q('ARCADE.send({t:"quit"})'); await sleep(600);
   ok('volta do jogo para a lista', await q("!!document.querySelector('.shelf2')"));
 })().catch(e => { errors.push(e.message); }).finally(async () => {

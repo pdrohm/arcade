@@ -60,7 +60,7 @@
   #xp .ab .r3{left:37%;top:37%;width:26%;height:26%;font-size:10px;--c:#6b7080;text-shadow:none}
   #xp .ab button.on{background:var(--c);color:#121318;text-shadow:none;transform:translateY(3px);box-shadow:0 1px 0 #0b0c10,0 0 18px var(--c)}
   /* telas fora do controle ("Quem joga?" e a escolha de quem pega o controle): papel do Arcade, verde da categoria ação */
-  #xp-pick{position:fixed;inset:0;z-index:1001;background:#f1f0ea;color:#0f0f14;overflow:auto;padding:18px 16px 24px;font-family:'Archivo',sans-serif}
+  #xp-pick{position:fixed;inset:0;z-index:1001;background:#f1f0ea;color:#0f0f14;overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 16px 24px;font-family:'Archivo',sans-serif}
   #xp-pick>h2{margin:0 0 16px;font-weight:900;font-stretch:125%;text-transform:uppercase;font-size:34px;line-height:.95}
   #xp-pick>.btn{margin-top:6px}
   .xp-hero{padding:20px 16px 16px;border:3px solid #0f0f14;box-shadow:5px 5px 0 #0f0f14;background-color:#ff9a3c;background-image:radial-gradient(rgba(15,15,20,.16) 1.2px,transparent 1.3px);background-size:9px 9px;margin-bottom:16px}

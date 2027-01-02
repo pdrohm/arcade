@@ -207,6 +207,25 @@
   }
 
   // Aba Sala: chamar gente, quem está aqui, e o que é só seu (boneco, nome, sair).
+  const btnTirar = c => c.C.players.length > 1 ? '<button class="btn ghost" data-a="tirar-alguem">Tirar alguém da sala</button>' : '';
+  // Quem está conectado só sai por votação; quem está sem conexão sai na hora.
+  function escolherQuemSai(c) {
+    const el = document.createElement('div');
+    el.className = 'kick-pick';
+    el.innerHTML = `<h1 class="disp page-title">Tirar quem?</h1>
+      <p class="sub">A sala vota no celular. Se a maioria quiser, a pessoa sai e só volta em 5 minutos.</p>
+      ${c.C.players.filter(p => p.pid !== c.you.pid).map(p => `<button class="btn" data-pid="${esc(p.pid)}">${c.avatar(p, 34)}<span>${esc(p.name)}</span>${p.on === false ? '<small class="mono">SEM CONEXÃO</small>' : ''}</button>`).join('')}
+      <button class="btn ghost" data-pid="">Cancelar</button>`;
+    el.onclick = ev => {
+      const b = ev.target.closest('[data-pid]');
+      if (!b) return;
+      const p = ctx.C && ctx.C.players.find(x => x.pid === b.dataset.pid);
+      el.remove();
+      if (p) A.send({ t: p.on === false ? 'kick' : 'kick-start', pid: p.pid });
+    };
+    document.body.appendChild(el);
+  }
+
   function abaSala(c) {
     const n = c.C.players.length;
     return `${qrSala(c)}
@@ -215,6 +234,7 @@
       ${c.C.event ? `<p class="sub center">${c.hl(c.C.event.text)}</p>` : ''}
       ${editAv ? avatarBox(c, true) : ''}
       <button class="btn ${editAv ? 'ok' : ''}" data-a="av-edit">${editAv ? 'Pronto' : 'Mudar meu boneco'}</button>
+      ${btnTirar(c)}
       <button class="btn ghost" data-a="sair">Trocar de cor / sair da sala</button>
       <button class="btn ghost" data-a="trocar">Ir para outra sala</button>
       ${btnQR('Ler o QR code de outra TV')}`;
@@ -349,7 +369,7 @@
     else {
       const impl = A.games[c.C.gameId];
       h = header(c) + (impl && impl.phone ? impl.phone.html(c) : '<div class="box center"><p class="sub">Carregando o jogo…</p></div>')
-        + `<button class="btn exit-btn" data-a="voltar">Sair do jogo<small class="mono">VOLTA PARA A BIBLIOTECA</small></button>`;
+        + `<button class="btn exit-btn" data-a="voltar">Sair do jogo<small class="mono">VOLTA PARA A BIBLIOTECA</small></button>${btnTirar(c)}`;
     }
     // O innerHTML inteiro é trocado a cada estado do servidor. Se o campo de busca da biblioteca
     // estiver focado, guardamos o cursor antes de trocar o HTML e devolvemos o foco depois —
@@ -450,6 +470,7 @@
       }
       case 'sair': if (confirm('Sair da sala? Você perde seu lugar na ordem.')) { A.send({ t: 'leave' }); form.color = null; A.saveForm(form); } return;
       case 'kick': if (confirm(`Tirar "${el.dataset.name}" da sala? Só faça isso se esse celular não vai voltar.`)) A.send({ t: 'kick', pid: el.dataset.pid }); return;
+      case 'tirar-alguem': return escolherQuemSai(c);
       case 'aba': aba = el.dataset.k; render(c); window.scrollTo(0, 0); return;
       case 'lib-view': setLib({ view: el.dataset.k }); return render(c);
       case 'lib-ctrl': setLib({ ctrl: lib.ctrl ? '' : 'todos', cat: '' }); return render(c);

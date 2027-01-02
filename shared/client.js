@@ -50,6 +50,10 @@ window.ARCADE = (() => {
       const m = JSON.parse(e.data);
       if (m.t === 'init') { meta = m; ensureGames().then(draw); return; }
       if (m.t === 'error') return toast(m.text);
+      if (m.t === 'kicked') {
+        saveForm(Object.assign(form(), { color: null }));   // sem cor guardada, a reconexão só olha a sala
+        return turnover('<div class="who2 sm">Você saiu da sala</div><p class="sub">A sala votou para tirar você.<br>Dá para voltar em 5 minutos.</p>', 6000, [200, 80, 200]);
+      }
       if (m.t === 'room') { if (m.code !== room) location.replace((kind === 'tv' ? '/tv/' : '/') + m.code); return; }
       if (m.t === 'noroom') { noRoom = true; S = null; you = null; return draw(); }
       if (m.t === 'game-frame') {
@@ -232,8 +236,30 @@ window.ARCADE = (() => {
       game: () => (meta.games || []).find(g => g.id === S.core.gameId) || {},
     };
   }
+  // ---------- votação para tirar alguém ----------
+  // Fica fora do #app: aparece em qualquer tela, até por cima do controle dos jogos de movimento.
+  let voteKey = '';
+  function drawVote() {
+    const v = S && S.core.vote, key = v ? [v.id, v.yes, v.no, v.need, v.mine].join() : '';
+    if (key === voteKey) return;
+    voteKey = key;
+    let el = $('#votekick');
+    if (!v) { if (el) el.parentNode.removeChild(el); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'votekick'; document.body.appendChild(el);
+      if (kind === 'phone' && v.mine === null && navigator.vibrate) { try { navigator.vibrate(120); } catch (err) {} }
+    }
+    const title = v.mine === 'target' ? 'A sala está votando para tirar você' : `Tirar ${nm(v)} da sala?`;
+    const mine = v.mine === 'yes' ? ' · você votou para tirar' : v.mine === 'no' ? ' · você votou para ficar' : '';
+    const gone = v.ms - (v.end - Date.now() - clockOffset);
+    el.innerHTML = `<b class="vk-t">${title}</b>
+      <p class="mono">${v.yes} de ${v.need} votos para sair${mine}</p>
+      ${v.mine === null ? '<div class="vk-b"><button data-v="1">Tirar</button><button data-v="0">Fica</button></div>' : ''}
+      <div class="vk-time"><i style="animation-duration:${v.ms}ms;animation-delay:-${Math.max(0, Math.round(gone))}ms"></i></div>`;
+    Array.from(el.querySelectorAll('[data-v]')).forEach(b => { b.onclick = () => send({ t: 'kick-vote', id: v.id, yes: b.getAttribute('data-v') === '1' }); });
+  }
   // O celular sem sala (ou com sala que sumiu) desenha a tela de código mesmo sem estado.
-  function draw() { if (meta && (S || (kind === 'phone' && (!room || noRoom)))) onState(ctx()); }
+  function draw() { if (meta) drawVote(); if (meta && (S || (kind === 'phone' && (!room || noRoom)))) onState(ctx()); }
 
   return {
     games,

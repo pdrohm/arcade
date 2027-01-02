@@ -11,7 +11,8 @@ body.phone .conn { display:none; }
 body.phone .conn.off { display:block; top:0; left:0; right:0; padding:5px 8px; background:#f0443a; color:#0f0f14; text-align:center; z-index:80; border-bottom:3px solid #0f0f14; }
 
 /* ---------- barra preta do topo ---------- */
-body.phone .topbar { height:60px; margin:0 -16px 6px; padding:0 14px; background:#0f0f14; color:#f1f0ea; display:flex; align-items:center; gap:10px; flex:none; }
+/* No app instalado a página passa por baixo do relógio e da bateria: a barra cresce com esse espaço. */
+body.phone .topbar { height:calc(60px + env(safe-area-inset-top)); margin:0 -16px 6px; padding:env(safe-area-inset-top) 14px 0; background:#0f0f14; color:#f1f0ea; display:flex; align-items:center; gap:10px; flex:none; }
 body.phone .logo { font-size:22px; font-weight:400 !important; line-height:.9; color:#f0443a; letter-spacing:.02em; white-space:nowrap; }
 body.phone .logo span { color:#ffce1f; }
 body.phone .room-chip { height:38px; display:flex; align-items:center; gap:8px; padding:0 10px; border:2px solid #f1f0ea; color:#f1f0ea; font-size:13px; white-space:nowrap; flex:none; }
@@ -20,6 +21,12 @@ body.phone .me-btn { width:44px; height:44px; flex:none; padding:0; border:3px s
 body.phone .me-btn svg { display:block; margin-top:4px; }
 body.phone .back-btn { width:44px; height:44px; flex:none; padding:0; display:flex; align-items:center; justify-content:center; border:2px solid #f1f0ea; background:transparent; cursor:pointer; }
 body.phone .back-btn:active { background:#2a2a32; }
+body.phone .conn { top:calc(4px + env(safe-area-inset-top)); }
+body.phone #votekick { top:calc(12px + env(safe-area-inset-top)); }
+body.phone .kick-pick { position:fixed; z-index:1050; top:0; left:0; right:0; bottom:0; overflow:auto; padding:calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); background:#f1f0ea; }
+body.phone .kick-pick > * { max-width:532px; margin:0 auto 12px; }
+body.phone .kick-pick .btn { display:flex; align-items:center; gap:10px; text-align:left; }
+body.phone .kick-pick small { margin-left:auto; }
 body.phone .topbar-cat { color:#f1f0ea; font-size:13px; letter-spacing:.08em; }
 body.phone .game-chip { width:40px; height:40px; flex:none; display:flex; align-items:center; justify-content:center; border:2px solid #f1f0ea; color:#0f0f14; font-size:17px; line-height:1; white-space:nowrap; overflow:hidden; }
 body.phone .topbar-game { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.1; }
