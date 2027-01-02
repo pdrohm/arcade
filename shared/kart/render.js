@@ -63,18 +63,18 @@
   Particles.prototype.burst = function (x, y, z, n, o) { for (var i = 0; i < n; i++) { var a = Math.random() * TAU, sp = (o.speed || 6) * (.4 + Math.random() * .6); this.emit(x, y, z, { life: o.life, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: (o.up || 4) * (.5 + Math.random()), g: o.g, size: (o.size || .5) * (.7 + Math.random() * .6), grow: o.grow, col: o.cols ? o.cols[i % o.cols.length] : o.col, star: o.star }); } };
   Particles.prototype.update = function (dt) { for (var i = 0; i < this.items.length; i++) { var p = this.items[i]; if (p.life <= 0) continue; p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; } };
   // ---- o renderizador ---------------------------------------------------------------------------------
-  function Renderer(canvas) { this.slow3 = 0; this.world3 = null;
+  function Renderer(canvas) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.buffer = new SnapshotBuffer(); this.cams = {}; this.alive = true;
     this.time = 0; this.last = performance.now(); this.res = BASE_RES; this.cost = 0; this.frames = 0; this.g = null; this.mode = null; this.matchId = null;
     this.particles = new Particles(160); this.seen = {}; this.seenCount = 0; this.kartSprites = {}; this.prev = {}; this.flash = {}; this.attract = 0;
     this.items = []; this.itemCount = 0; this.order = []; this.groundOrder = []; this.scratch = new Float64Array(64); this.clipA = new Float64Array(64); this.clipB = new Float64Array(64);
-    this.star = SP.star(); this.checker = SP.checker(); this.itembox = SP.itembox(); this.rocket = SP.rocket(); this.bomb = SP.bomb(); this.mine = SP.mine(); this.banana = SP.banana(); this.nitro = SP.nitro(); this.pole = SP.pole();
+    this.star = SP.star(); this.checker = SP.checker(); this.itembox = SP.itembox(); this.rocket = SP.rocket(); this.bomb = SP.bomb(); this.mine = SP.mine(); this.banana = SP.banana(); this.nitro = SP.nitro(); this.coin = SP.coin(); this.spring = SP.spring(); this.actorSprites = {}; this.pole = SP.pole();
     this.sceneries = {}; this.gradients = {}; this.track = null; this.posFlash = {};
     var self = this; this.loop = function (now) { self.animate(now); }; this.raf = requestAnimationFrame(this.loop);
     this.compare = function (a, b) { return self.items[b].z - self.items[a].z; };
     this.compareGround = function (a, b) { return self.ground[b].zc - self.ground[a].zc; };
   }
-  Renderer.prototype.dispose = function () { this.alive = false; cancelAnimationFrame(this.raf); if (this.world3) this.world3.dispose(); };
+  Renderer.prototype.dispose = function () { this.alive = false; cancelAnimationFrame(this.raf); };
   Renderer.prototype.update = function (g) { if (!g) return; if (g.matchId !== this.matchId || g.mode !== this.mode || (g.track || null) !== this.track) this.build(g); this.g = g; if (g.world) this.buffer.push(g.world); };
   // ---- montagem do mundo (uma vez por partida): polígonos de chão, cenário e listas fixas -------------
   Renderer.prototype.poly = function (pts, color, alt) {
@@ -95,7 +95,7 @@
     var ground = this.ground, walls = this.walls, props = this.props, self = this;
     function box(x, y, z, w, h, d, top, side) {   // caixa: tampa (chão) + quatro lados (verticais, escolhidos por quadro)
       var hw = w / 2, hd = d / 2;
-      var lid = self.poly([x - hw, y + h, z - hd, x + hw, y + h, z - hd, x + hw, y + h, z + hd, x - hw, y + h, z + hd], top); lid.solid = true; ground.push(lid);   // solid: o 3D desenha o bloco inteiro
+      var lid = self.poly([x - hw, y + h, z - hd, x + hw, y + h, z - hd, x + hw, y + h, z + hd, x - hw, y + h, z + hd], top); ground.push(lid);
       walls.push({ p: self.poly([x - hw, y, z - hd, x + hw, y, z - hd, x + hw, y + h, z - hd, x - hw, y + h, z - hd], side), nx: 0, nz: -1 });
       walls.push({ p: self.poly([x + hw, y, z + hd, x - hw, y, z + hd, x - hw, y + h, z + hd, x + hw, y + h, z + hd], side), nx: 0, nz: 1 });
       walls.push({ p: self.poly([x - hw, y, z + hd, x - hw, y, z - hd, x - hw, y + h, z - hd, x - hw, y + h, z + hd], side), nx: -1, nz: 0 });
@@ -148,7 +148,7 @@
     for (i = 0; i < map.ramps.length; i++) {
       var rp = map.ramps[i], s = Math.sin(rp.heading), c = Math.cos(rp.heading), hw = rp.width / 2, hl = rp.length / 2;
       var rpt = function (sx, al, hh) { return { x: rp.x + sx * c + al * s, y: rp.y + hh, z: rp.z - sx * s + al * c }; };
-      ground.push(this.quad(rpt(-hw, -hl, 0), rpt(hw, -hl, 0), rpt(hw, hl, rp.height), rpt(-hw, hl, rp.height), '#d9a066')); ground[ground.length - 1].solid = true;
+      ground.push(this.quad(rpt(-hw, -hl, 0), rpt(hw, -hl, 0), rpt(hw, hl, rp.height), rpt(-hw, hl, rp.height), '#d9a066'));
       ground.push(this.quad(rpt(-hw * .5, -hl * .9, .03), rpt(hw * .5, -hl * .9, .03), rpt(hw * .5, hl * .9, rp.height + .03), rpt(-hw * .5, hl * .9, rp.height + .03), '#4fc3f7')); ground[ground.length - 1].solid = true;
       walls.push({ p: this.quad(rpt(-hw, hl, 0), rpt(hw, hl, 0), rpt(hw, hl, rp.height), rpt(-hw, hl, rp.height), '#b97d48'), nx: s, nz: c });
       walls.push({ p: this.quad(rpt(-hw, -hl, 0), rpt(-hw, hl, 0), rpt(-hw, hl, rp.height), rpt(-hw, -hl, .01), '#b97d48'), nx: -c, nz: s });
@@ -160,14 +160,7 @@
     this.groundOrder = []; for (i = 0; i < ground.length; i++) this.groundOrder.push(i);
     this.items = []; this.order = []; for (i = 0; i < 400; i++) { this.items.push({ z: 0, kind: 0, spr: null, f: 0, x: 0, y: 0, tilt: 0, scale: 1, col: '#fff', poly: null, size: 0, star: false }); this.order.push(i); }
     this.kartSprites = {};
-    if (this.world3) try { this.world3.build(this); } catch (e3) { this.drop3(e3); }
   }
-  // v2 em 3D (render3d.js): liga quando a máquina aguenta; qualquer problema volta para o desenho 2D.
-  Renderer.prototype.start3 = function () {
-    if (this.tried3 || !window.KartRender3D) return; this.tried3 = true; if (!window.KartRender3D.ok()) return;
-    try { this.world3 = new window.KartRender3D.World(this); this.base = this.res = 1920; if (this.ground) this.world3.build(this); } catch (e) { this.drop3(e); }
-  };
-  Renderer.prototype.drop3 = function (why) { if (window.console) console.warn('kart: 3D desligado', why); var w = this.world3; this.world3 = null; this.base = this.res = BASE_RES; try { if (w) w.dispose(); window.Ink3D.off(); } catch (e) { /* já era */ } };
   Renderer.prototype.fogged = function (color, band) {
     var list = this.fog[color];
     if (!list) { list = this.fog[color] = []; for (var i = 0; i < 6; i++) list.push(SP.mix(color, this.theme.horizon, i * .13)); }
@@ -180,7 +173,7 @@
   };
   // ---- um quadro --------------------------------------------------------------------------------------
   Renderer.prototype.animate = function (now) {
-    if (!this.alive) return; this.raf = requestAnimationFrame(this.loop); this.start3();
+    if (!this.alive) return; this.raf = requestAnimationFrame(this.loop);
     var dt = Math.min(.05, (now - this.last) / 1000); this.last = now; this.time += dt;
     var g = this.g; if (!g || !this.ground) return;
     var cw = this.canvas.clientWidth, ch = this.canvas.clientHeight; if (!cw || !ch) return;
@@ -200,8 +193,6 @@
       if (n === 3) views.push({ id: 'map', map: true, x: .5, y: .5, w: .5, h: .5 });
     } else views.push({ id: 'attract', attract: true, x: 0, y: 0, w: 1, h: 1 });
     this.viewCount = views.length; this.shown = karts;
-    if (this.world3 && this.world3.lost()) this.drop3('contexto perdido');
-    if (this.world3) this.world3.begin(res, h, karts, this.time);
     for (i = 0; i < views.length; i++) {
       var v = views[i], vx = Math.floor(v.x * res), vy = Math.floor(v.y * h), vw = Math.ceil(v.w * res), vh = Math.ceil(v.h * h);
       ctx.save(); ctx.beginPath(); ctx.rect(vx, vy, vw, vh); ctx.clip(); ctx.translate(vx, vy);
@@ -214,7 +205,7 @@
     if (g.phase === 'countdown') this.drawCountdown(res, h, g);
     // Custo: se a TV não acompanha, a resolução interna cai (960 → 800 → 640) e volta quando sobra fôlego.
     this.cost += dt; this.frames++;
-    if (this.frames >= 120) { var avg = this.cost / this.frames; if (this.world3) { if (avg > .027 && ++this.slow3 > 1) { this.slow3 = 0; if (this.res > 1280) this.res = 1280; else if (this.res > 960) this.res = 960; else if (avg > .034) this.drop3('devagar'); } else if (avg <= .027) this.slow3 = 0; } else if (avg > .034 && this.res > 640) this.res -= 160; else if (avg < .014 && this.res < BASE_RES) this.res += 160; this.frames = 0; this.cost = 0; }
+    if (this.frames >= 120) { var avg = this.cost / this.frames; if (avg > .034 && this.res > 640) this.res -= 160; else if (avg < .014 && this.res < BASE_RES) this.res += 160; this.frames = 0; this.cost = 0; }
   };
   // Efeitos: faíscas de derrapagem, poeira, rastro de turbo e os eventos que o servidor manda (uma vez cada).
   Renderer.prototype.emitFrame = function (snap, karts, g, dt) {
@@ -224,7 +215,7 @@
       var t = karts[i], k = t.k, sH = Math.sin(t.heading), cH = Math.cos(t.heading), speed = k.speed || 0, drift = k.driftDir || 0;
       if (k.respawn > 0) continue;
       if (drift && speed > 9) {   // cor da faísca = carga: amarela, azul (turbo pronto), rosa (turbo cheio)
-        var level = k.driftCharge >= 1.3 ? 2 : k.driftCharge >= .65 ? 1 : 0, sparks = 1 + level, cols = SPARKS[level];
+        var level = k.driftCharge >= 1.4 ? 2 : k.driftCharge >= .65 ? 1 : 0, sparks = 1 + level, cols = SPARKS[level];
         for (var sp = 0; sp < sparks; sp++) P.emit(t.x + cH * drift * 1.3 - sH * 1.2, t.y + .2, t.z - sH * drift * 1.3 - cH * 1.2, { life: .25 + Math.random() * .15, size: .32 + level * .08, vx: -sH * 5 + (Math.random() - .5) * 4, vy: 2 + Math.random() * (2 + level), vz: -cH * 5 + (Math.random() - .5) * 4, g: 12, col: cols[Math.random() > .5 ? 1 : 0] });
         if (Math.random() < .4) P.emit(t.x - sH * 1.6, t.y + .3, t.z - cH * 1.6, { life: .45, size: .3, grow: 1.4, vy: 1, vx: -sH * 2, vz: -cH * 2, col: '#ffffff' }); }
       var off = this.mode === 'race' && this.map.nearest(t.x, t.z).distance > W.ROAD_WIDTH / 2 + .5;
@@ -249,6 +240,9 @@
       }
       else if (e.type === 'boost') P.burst(e.x, y, e.z, 8, { life: .35, size: .5, speed: 9, up: 1, cols: [SKY, '#fff'] });
       else if (e.type === 'pickup') P.burst(e.x, y + 1, e.z, 10, { life: .55, size: .45, speed: 5, up: 6, g: 10, cols: [YEL, '#fff', LILAC], star: true });
+      else if (e.type === 'coin') P.burst(e.x, y + .4, e.z, 4, { life: .4, size: .35, speed: 3, up: 5, g: 9, col: YEL, star: true });
+      else if (e.type === 'spring') P.burst(e.x, e.y + .4, e.z, 9, { life: .45, size: .6, grow: 1, speed: 7, up: 3, cols: ['#fff', YEL] });
+      else if (e.type === 'land') P.burst(e.x, e.y + .2, e.z, 7, { life: .35, size: .5, grow: 1, speed: 6, up: 1, col: '#fff' });
       else if (e.type === 'finish') P.burst(e.x, y + 3, e.z, 36, { life: 1.5, size: .45, speed: 7, up: 9, g: 9, cols: [COR, YEL, MINT, SKY, GRAPE] });
     }
     if (this.seenCount > 600) { this.seen = {}; this.seenCount = 0; for (i = 0; i < fx.length; i++) this.seen[fx[i].id] = true; }
@@ -273,12 +267,12 @@
     var pw = this.panorama.width, ph = this.panorama.height, scale = vw / 960, pwS = pw * scale * 1.5;
     var mx = -((cam.h / TAU) * pwS) % pwS; if (mx > 0) mx -= pwS;
     var cy0 = hy - ph * scale * .95 - 40 * scale, cxo = -((cam.h / TAU) * pwS * .6 + this.time * 6 * scale) % pwS; if (cxo > 0) cxo -= pwS;
-    if (this.world3) this.world3.sky(vw, vh, hy, cam.h); else {
+
     ctx.drawImage(this.cloudLayer, cxo, cy0, pwS, this.cloudLayer.height * scale); ctx.drawImage(this.cloudLayer, cxo + pwS, cy0, pwS, this.cloudLayer.height * scale);
     ctx.drawImage(this.panorama, mx, hy - ph * scale * .85, pwS, ph * scale); ctx.drawImage(this.panorama, mx + pwS, hy - ph * scale * .85, pwS, ph * scale);
-    }
+
     ctx.fillStyle = theme.far[0]; ctx.fillRect(0, hy, vw, vh - hy);
-    if (this.world3) this.world3.view(v, v.px, v.py, vw, vh, cam, f, cx, hy, karts, snap); else this.view2(v, vw, vh, karts, snap, cam, f, cx, hy);
+    this.view2(v, vw, vh, karts, snap, cam, f, cx, hy);
     if (v.target && v.target.k.boost > 0) this.speedLines(vw, vh, cx, hy);
     if (v.target && g.phase !== 'results') this.hud(v, vw, vh, snap, g);   // no pódio, o painel só atrapalha
   };
@@ -306,6 +300,16 @@
     if (this.banner) { dx = this.banner.cx - camX; dz = this.banner.cz - camZ; Z = dx * sinH + dz * cosH; if (Z > NEAR && Z < FAR) { it = push(); if (it) { it.kind = 2; it.z = Z; it.poly = this.banner; it.col = 'checker'; } } }
     var world = snap ? snap.world : null, pk = this.map.pickups;
     for (i = 0; i < pk.length; i++) { if (world && world.pickups[i] && world.pickups[i].cooldown > 0) continue; dx = pk[i].x - camX; dz = pk[i].z - camZ; Z = dx * sinH + dz * cosH; if (Z < NEAR || Z > FAR) continue; it = push(); if (!it) break; it.kind = 1; it.z = Z; it.spr = this.itembox; it.f = Math.floor(this.time * 6 + i) % 8; it.x = dx * cosH - dz * sinH; it.y = pk[i].y + 1.2 + Math.sin(this.time * 2.2 + i) * .25; it.tilt = 0; it.scale = 1; }
+    // molas, moedas e obstáculos vivos: as posições saem da mesma conta do servidor
+    var coins = this.map.coins, springs = this.map.springs, actors = this.map.actors, taken = (world && world.taken) || [], when = world ? world.time : this.time;
+    for (i = 0; i < springs.length; i++) { dx = springs[i].x - camX; dz = springs[i].z - camZ; Z = dx * sinH + dz * cosH; if (Z < NEAR || Z > FAR) continue; it = push(); if (!it) break; it.kind = 1; it.z = Z; it.x = dx * cosH - dz * sinH; it.tilt = 0; it.scale = 1; it.spr = this.spring; it.f = 0; it.y = springs[i].y; }
+    for (i = 0; i < coins.length; i++) { if (taken.indexOf(i) >= 0) continue; dx = coins[i].x - camX; dz = coins[i].z - camZ; Z = dx * sinH + dz * cosH; if (Z < NEAR || Z > FAR) continue; it = push(); if (!it) break; it.kind = 1; it.z = Z; it.x = dx * cosH - dz * sinH; it.tilt = 0; it.scale = 1; it.spr = this.coin; it.f = Math.floor(this.time * 9 + i) % 8; it.y = coins[i].y + .35; }
+    for (i = 0; i < actors.length; i++) {
+      var ac = actors[i], at = W.actorAt(this.map, ac, when); if (!at.on && at.lift === undefined) continue; if (ac.type === 'geiser' && !at.on) continue;
+      dx = at.x - camX; dz = at.z - camZ; Z = dx * sinH + dz * cosH; if (Z < NEAR || Z > FAR) continue; it = push(); if (!it) break; it.kind = 1; it.z = Z; it.x = dx * cosH - dz * sinH; it.tilt = 0; it.scale = 1; 
+      var as = this.actorSprites[ac.type] || (this.actorSprites[ac.type] = SP.actor(ac.type)); it.spr = as; it.y = at.y + (ac.type === 'geiser' ? 0 : at.lift || 0);
+      it.f = as.frames.length > 1 ? ((Math.round(-angle(at.heading - cam.h) / TAU * SP.DIRS) % SP.DIRS) + SP.DIRS) % SP.DIRS : 0;
+    }
     for (i = 0; i < karts.length; i++) {
       var kt2 = karts[i], k = kt2.k; if (k.respawn > 0) continue; dx = kt2.x - camX; dz = kt2.z - camZ; Z = dx * sinH + dz * cosH; if (Z < NEAR * .8 || Z > FAR) continue;
       var spr = this.kartSprite(k), rel = angle(kt2.heading - cam.h), drift = k.driftDir || 0, idx = Math.round((-rel - drift * .45) / TAU * SP.DIRS); idx = ((idx % SP.DIRS) + SP.DIRS) % SP.DIRS;
@@ -467,7 +471,7 @@
     var sy0 = spy + sp + rowH + Math.round(5 * u);
     for (j = 0; j < seg; j++) { var on = j < lit, hj = Math.round(sgh * (.45 + .55 * (j + 1) / seg)); ctx.fillStyle = on ? (k.boost > 0 ? HRED : j < 8 ? HGRN : HYEL) : SUNK; ctx.fillRect(spx + sp + j * (sw + sg), sy0 + sgh - hj, sw, hj); }
     var dy = sy0 + sgh + Math.round(5 * u); ctx.fillStyle = SUNK; ctx.fillRect(spx + sp, dy, total, dh);
-    ctx.fillStyle = k.driftCharge >= 1.3 ? HPNK : k.driftCharge >= .65 ? HBLU : HYEL; ctx.fillRect(spx + sp, dy, Math.round(total * clamp((k.driftCharge || 0) / 2.5, 0, 1)), dh);
+    ctx.fillStyle = k.driftCharge >= 1.4 ? HPNK : k.driftCharge >= .65 ? HBLU : HYEL; ctx.fillRect(spx + sp, dy, Math.round(total * clamp((k.driftCharge || 0) / 2.5, 0, 1)), dh);
     if (k.boost > 0 && Math.floor(this.time * 8) % 2 === 0) this.big(spx + spw / 2, spy - Math.round(26 * u), 'TURBO!', Math.round(16 * u), HRED);
     // avisos ao centro: largada, volta final, chegada, retorno
     var text = '';
@@ -509,8 +513,8 @@
   };
   Renderer.prototype.bounds = function () {
     var m = this.map, i, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; if (m.box) return m.box;
-    if (!m.track) return (m.box = { x: 0, z: 0, w: m.width + 4, d: m.width + 4 });
-    for (i = 0; i < 96; i++) { var p = m.track[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+    if (!m.track.length) return (m.box = { x: 0, z: 0, w: m.width + 4, d: m.width + 4 });
+    for (i = 0; i < m.track.length; i++) { var p = m.track[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
     return (m.box = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0 + 30, d: z1 - z0 + 30 });
   };
   Renderer.prototype.drawMap = function (vw, vh, karts, g) {

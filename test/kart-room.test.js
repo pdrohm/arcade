@@ -184,10 +184,10 @@ test('solo: um jogador abre o Kart e larga sozinho', { timeout: 30000 }, async t
   await until(() => a.game.phase === 'playing');
   await new Promise(resolve => setTimeout(resolve, 700));
   clearInterval(pump);
-  // Regra nova: a CPU completa a largada (3 rivais por padrão).
-  assert.equal(a.game.world.karts.length, 4);
+  // Regra nova: a CPU completa a largada (7 rivais por padrão, grid de 8).
+  assert.equal(a.game.world.karts.length, 8);
   assert.equal(a.game.world.karts[0].pid, a.game.roster[0].pid);
-  assert.equal(a.game.world.karts.filter(k => k.bot).length, 3);
+  assert.equal(a.game.world.karts.filter(k => k.bot).length, 7);
   assert.ok(a.game.world.karts[0].speed > 0, 'o kart solo anda');
   assert.ok(a.frames > 5, 'a TV recebe quadros');
   const matchId = a.game.matchId;

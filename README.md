@@ -65,7 +65,7 @@ O que o núcleo já resolve para todos os jogos:
 
 | Pasta | Jogo |
 |---|---|
-| `games/kart` | KART — corrida 2.5D de 3 voltas e batalha de 2 minutos, 1–4 pilotos (a CPU completa as vagas), controles no celular e tela dividida na TV (Canvas 2D, roda em TV antiga) |
+| `games/kart` | KART — corrida 3D de 3 voltas e batalha de 2 minutos, 1–4 pilotos e até 8 karts com a CPU, celular deitado como volante e tela dividida na TV (WebGL; TV antiga usa Canvas 2D) |
 | `games/imagemeacao` | Imagem e Ação — equipes, dado e cronômetro; quem faz a carta escolhe desenhar (quadro no celular, ao vivo na TV) ou mímica |
 | `games/perfil` | Perfil — 20 dicas, mediador, carta bônus e ficha azul. 5 categorias (Pessoa, Lugar, Coisa, Ano, Série ou Filme) e 400+ cartas em lotes `cardsN.js` (qualquer arquivo novo nessa pasta entra sozinho) |
 | `games/telefone` | Telefone Sem Fio — escreva, desenhe, descreva; álbum no fim (quadro de desenho no celular) |
@@ -197,7 +197,7 @@ O contexto `c` traz `S`, `C` (núcleo), `G` (a visão do seu jogo), `you`, `send
 # arcade
 
 
-## KART (2.5D)
+## KART
 
 Use a mesma sala: abra `/tv`, entre pelo QR nos celulares e escolha **KART**.
 O primeiro piloto escolhe **CORRIDA** ou **BATALHA**. Cada piloto escolhe personagem,
@@ -211,14 +211,15 @@ kart e **ESTOU PRONTO**. O primeiro piloto toca **LARGAR**.
   **TURBO** tem um tempo de recarga.
 - Vibração (quando o celular tem): pegou item, usou item, bateu, turbo de derrapagem.
 - **Pistas:** Circuito Aurora, Avenida Neon, Serra Gelada e Praia do Turbo. **Arenas de batalha:** Forte Prisma e Caldeira. Dá para sortear.
-- **CPU:** de 0 a 3 rivais, em Fácil, Médio ou Difícil. Dá para jogar sozinho.
+- **Na pista:** moedas (cada uma deixa o kart um pouco mais rápido), molas gigantes, rampas com asa-delta e obstáculos que se mexem: vacas, táxis, prensas, bolas de neve, pinguins, siris, gêiseres e bolas de fogo.
+- **CPU:** a CPU completa o grid até 8 karts, em Fácil, Médio ou Difícil. Dá para jogar sozinho.
 - **Largada turbo:** aperte **A** bem na hora do JÁ. O som do jogo sai na TV.
 - Dois pilotos usam duas câmeras. Três ou quatro usam uma grade na mesma tela.
 - Depois do resultado, use **JOGAR DE NOVO** ou volte para a biblioteca. Nomes e cores ficam na sala.
 - Uma queda breve de conexão freia o kart; voltar ao celular recupera o mesmo lugar.
 - Depois de reiniciar o servidor, uma partida em andamento volta à preparação. Resultados concluídos são mantidos.
 
-Nada de biblioteca 3D: sprites e texturas são pintados em canvas na hora, sem imagens no servidor.
+O 3D usa o three.js guardado em `public/vendor` (sem CDN). Modelos, texturas e sprites são feitos no código, sem imagens no servidor.
 O mesmo `Dockerfile` já copia as pastas necessárias. Não é preciso outro servidor de jogo.
 
 ### Testar

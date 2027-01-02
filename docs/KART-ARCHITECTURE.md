@@ -10,16 +10,17 @@ Arcade is plain JavaScript: Node HTTP, `ws`, `qrcode`, and server-rendered state
 
 ## Data flow
 
-Phone held controls → existing authenticated room socket → game input → fixed-step server simulation → game snapshots → one TV renderer with one chase camera per player: ink-style WebGL (`shared/kart/render3d.js`, see `MOTOR-3D.md`) when the machine can take it, else Canvas 2D pseudo-3D. Both must keep working. Phones never load the renderer.
+Phone held controls → existing authenticated room socket → game input → fixed-step server simulation → game snapshots → one TV renderer with one chase camera per player: ink-style WebGL (`shared/kart/world3d.js` on a vendored three.js) when the machine can take it, else Canvas 2D pseudo-3D. Both must keep working. Phones never load the renderer.
 
-No new runtime dependency and no WebGL: the TV draws with Canvas 2D only, so the game runs on Smart TV browsers that have weak or no WebGL (the living-room TV is a 2016 Samsung, Chrome 47). All sprites and textures are painted on offscreen canvases at load time; no image files or fonts are served (the CSP allows only same-origin assets). Custom analytic vehicle physics keeps steering and drift easy to tune without a full rigid-body vehicle stack.
+The Canvas 2D path stays because some Smart TV browsers have weak or no WebGL (the living-room TV is a 2016 Samsung, Chrome 47). The 3D files use modern syntax and are only loaded after the TV passes the WebGL check, so an old TV never parses them. All models, sprites and textures are painted on offscreen canvases at load time; no image files or fonts are served (the CSP allows only same-origin assets). Custom analytic vehicle physics keeps steering and drift easy to tune without a full rigid-body vehicle stack.
 
 ## Modules
 
 - `games/kart/game.js`: setup, active roster, mode/driver selection, readiness, TV-load gate, countdown, input expiry, results, reconnect/rekey, serialization, cleanup.
-- `shared/kart/world.js`: track and arena data shared by collision and rendering.
+- `shared/kart/world.js`: track and arena data shared by collision and rendering. `actorAt(map, actor, time)` gives each moving obstacle's pose from match time alone, so nothing about obstacles goes over the wire.
 - `shared/kart/simulation.js`: vehicle movement, checkpoints, lap order, pickups, attacks, respawns and match rules.
-- `shared/game3d/`: reusable renderer/camera/interpolation/resource lifecycle.
+- `shared/kart/models3d.js`: karts, drivers, obstacles and scenery as code-built, merged geometry with an inverted-hull ink outline.
+- `shared/kart/world3d.js`: the 3D renderer: builds the track from `world.js`, one chase camera per player, effects and HUD. It borrows interpolation and HUD helpers from `render.js`, and falls back to it on error or when too slow.
 - `shared/kart/sprites.js` (ES5): sprite factory. A tiny orthographic box-and-ball rasterizer renders every kart+driver, projectile and item box in 16 yaw steps with one light and a 1px ink outline; trees, bushes, the mountain/cloud panoramas and the checker pattern are drawn directly. Generated once per match and cached.
 - `shared/kart/render.js` (ES5): the 2.5D renderer. Builds ground polygons (track strips, grass stripes, curbs, arena tiles, ramps, pads, lava) and vertical faces (walls, platforms, start banner) from `world.js`, projects them per chase camera (rotate, near-plane clip, perspective divide), sorts far-to-near, then draws depth-sorted billboards (scenery, karts by relative angle, projectiles, particles). Also the in-race HUD, countdown, lobby fly-through and the minimap quadrant. Fixed pools; internal resolution 960→800→640 adapts to frame cost; `image-rendering: pixelated` upscales.
 - `shared/kart/icons.js` (ES5): SVG icon set (driver portraits, karts, items, misc) shared by the TV posters and the phone screens.

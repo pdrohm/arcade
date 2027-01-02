@@ -106,6 +106,26 @@
   function mine() { var p = [{ t: 'ball', x: 0, y: .5, z: 0, r: .7, c: '#ff5e5b' }, { t: 'ball', x: 0, y: 1.15, z: 0, r: .2, c: '#ffd23f' }], i; for (i = 0; i < 6; i++) { var a = i / 6 * Math.PI * 2; p.push({ t: 'box', x: Math.cos(a) * .8, y: .5, z: Math.sin(a) * .8, w: .25, h: .25, d: .25, c: INK }); } return rotating(p, 22, 56, 48, 1); }
   function banana() { return rotating([{ t: 'ball', x: -.45, y: .35, z: 0, r: .28, c: '#ffd23f' }, { t: 'ball', x: 0, y: .2, z: 0, r: .34, c: '#ffd23f' }, { t: 'ball', x: .45, y: .35, z: 0, r: .28, c: '#ffd23f' }, { t: 'box', x: 0, y: .75, z: 0, w: .12, h: .8, d: .12, c: '#6b4a2b' }], 24, 54, 40, 1); }
   function nitro() { return rotating([{ t: 'box', x: 0, y: .65, z: 0, w: 1.25, h: 1.3, d: 1.25, c: '#ff5e5b' }, { t: 'box', x: 0, y: .68, z: -.65, w: .8, h: .35, d: .08, c: '#ffd23f' }, { t: 'ball', x: 0, y: 1.45, z: 0, r: .16, c: '#ffd23f' }], 22, 52, 48, 1); }
+  // Obstáculos vivos das pistas na versão 2D: os mesmos tipos de KartWorld (actorAt), em blocos simples.
+  var WHITE = '#ffffff';
+  function bx(x, y, z, w, h, d, c) { return { t: 'box', x: x, y: y, z: z, w: w, h: h, d: d, c: c }; }
+  function bl(x, y, z, r, c) { return { t: 'ball', x: x, y: y, z: z, r: r, c: c }; }
+  var ACTORS = {
+    vaca: function () { return { n: DIRS, w: 92, h: 76, p: [bx(0, 1.35, 0, 1.3, 1.2, 2.3, WHITE), bx(.1, 1.5, -.5, 1.34, .7, .7, INK), bx(0, 1.9, 1.5, .9, .9, .9, WHITE), bx(0, 1.65, 2, .8, .4, .25, '#ffb0c8'), bx(-.4, .4, .8, .3, .8, .3, INK), bx(.4, .4, .8, .3, .8, .3, INK), bx(-.4, .4, -.8, .3, .8, .3, INK), bx(.4, .4, -.8, .3, .8, .3, INK)] }; },
+    barril: function () { return { n: 1, w: 62, h: 62, p: [bl(0, 1.2, 0, 1.15, '#b4713d'), bx(0, 1.2, 0, 2.3, .3, .5, '#4b4a5c')] }; },
+    trator: function () { return { n: DIRS, w: 110, h: 88, p: [bx(0, 1.5, .7, 1.4, 1.1, 2.4, '#e23b32'), bx(0, 2.5, -.9, 1.7, 1.8, 1.4, '#ffce1f'), bl(-1.1, 1, -.9, 1, INK), bl(1.1, 1, -.9, 1, INK), bl(-1, .6, 1.3, .6, INK), bl(1, .6, 1.3, .6, INK)] }; },
+    taxi: function () { return { n: DIRS, w: 104, h: 74, p: [bx(0, .95, 0, 2, .9, 4, '#ffce1f'), bx(0, 1.75, -.2, 1.7, .8, 2, INK), bx(0, 2.3, -.2, .9, .3, .4, WHITE), bx(-.7, 1, 2, .4, .3, .1, WHITE), bx(.7, 1, 2, .4, .3, .1, WHITE)] }; },
+    prensa: function () { return { n: 1, w: 92, h: 92, p: [bx(0, 1.5, 0, 3.4, 3, 3.4, '#6a6880'), bx(0, .3, 0, 3.5, .5, 3.5, '#ffce1f'), bl(-.7, 1.9, 1.75, .3, '#f0443a'), bl(.7, 1.9, 1.75, .3, '#f0443a')] }; },
+    bola: function () { return { n: 1, w: 108, h: 108, p: [bl(0, 2.2, 0, 2.2, WHITE)] }; },
+    pinguim: function () { return { n: DIRS, w: 52, h: 66, p: [bl(0, 1.1, 0, .85, '#23233a'), bl(0, 1, .3, .68, WHITE), bl(0, 2.05, .05, .55, '#23233a'), bx(0, 1.95, .65, .3, .2, .4, '#ff8a2a')] }; },
+    siri: function () { return { n: 1, w: 92, h: 50, p: [{ t: 'ball', x: 0, y: .75, z: 0, r: 1.1, ry: .6, rz: .8, c: '#f0443a' }, bl(-1.5, 1.05, .3, .42, '#f0443a'), bl(1.5, 1.05, .3, .42, '#f0443a'), bl(-.35, 1.5, .4, .2, WHITE), bl(.35, 1.5, .4, .2, WHITE)] }; },
+    geiser: function () { return { n: 1, w: 72, h: 150, p: [bx(0, 2.6, 0, .9, 5.2, .9, '#8fe0ff'), bl(0, 5.2, 0, 1.15, WHITE), bl(-.7, 4.5, 0, .7, '#c9f1ff'), bl(.7, 4.6, 0, .7, '#c9f1ff'), bl(0, .4, 0, 1, WHITE)] }; },
+    'bola-espinho': function () { var p = [bl(0, 1.6, 0, 1.35, '#4b4a5c')], i; for (i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2; p.push(bx(Math.cos(a) * 1.45, 1.6 + Math.sin(a) * 1.45, 0, .4, .4, .4, '#c9c8d8')); } return { n: 1, w: 86, h: 86, p: p }; },
+    'bola-fogo': function () { return { n: 1, w: 84, h: 84, p: [bl(0, 1.5, 0, 1.45, '#ff6a1f'), bl(0, 1.5, .5, 1.05, '#ffce1f'), bl(-.9, 2.5, 0, .4, '#ff6a1f'), bl(.8, 2.7, 0, .35, '#ffce1f')] }; }
+  };
+  function actor(type) { var a = (ACTORS[type] || ACTORS.barril)(); return rotating(a.p, 22, a.w, a.h, a.n); }
+  function coin() { return rotating([bx(0, .8, 0, 1.1, 1.1, .2, '#ffce1f'), bx(0, .8, 0, .3, .7, .26, '#d98a00')], 24, 42, 46, 8); }
+  function spring() { return rotating([bx(0, .2, 0, 2.6, .4, 2.6, '#4b4a5c'), bx(0, .55, 0, 1.5, .4, 1.5, '#c9c8d8'), bx(0, .95, 0, 2.8, .4, 2.8, '#f0443a'), bx(0, 1.17, 0, 1.3, .08, 1.3, WHITE)], 20, 92, 60, 1); }
   function pole() { return rotating([{ t: 'box', x: 0, y: 6, z: 0, w: .7, h: 12, d: .7, c: '#ff5e5b' }, { t: 'box', x: 0, y: 2, z: 0, w: .75, h: 1, d: .75, c: '#fff1c9' }, { t: 'box', x: 0, y: 4.6, z: 0, w: .75, h: 1, d: .75, c: '#fff1c9' }, { t: 'box', x: 0, y: 7.2, z: 0, w: .75, h: 1, d: .75, c: '#fff1c9' }, { t: 'box', x: 0, y: 9.8, z: 0, w: .75, h: 1, d: .75, c: '#fff1c9' }, { t: 'ball', x: 0, y: 12.4, z: 0, r: .75, c: '#ffd23f' }], 9, 32, 128, 1); }
   // Árvores e arbustos: pixel art direta (sem rasterizador), 3 variações de cada.
   function tree(v) {
@@ -229,5 +249,5 @@
     return c;
   }
   function checker() { var c = make(16, 16), ctx = c.getContext('2d'); ctx.fillStyle = '#fff1c9'; ctx.fillRect(0, 0, 16, 16); ctx.fillStyle = INK; ctx.fillRect(0, 0, 8, 8); ctx.fillRect(8, 8, 8, 8); return c; }
-  window.KartSprites = { INK: INK, driverParts: driverParts, kartParts: kartParts, DIRS: DIRS, make: make, shade: shade, mix: mix, ellipse: ellipse, render: render, kart: kart, itembox: itembox, rocket: rocket, bomb: bomb, mine: mine, banana: banana, nitro: nitro, pole: pole, scenery: scenery, star: star, panorama: panorama, clouds: clouds, checker: checker };
+  window.KartSprites = { INK: INK, driverParts: driverParts, kartParts: kartParts, DIRS: DIRS, make: make, shade: shade, mix: mix, ellipse: ellipse, render: render, kart: kart, itembox: itembox, rocket: rocket, bomb: bomb, mine: mine, banana: banana, nitro: nitro, actor: actor, coin: coin, spring: spring, pole: pole, scenery: scenery, star: star, panorama: panorama, clouds: clouds, checker: checker };
 })();

@@ -228,6 +228,23 @@ window.ARCADE = (() => {
   document.addEventListener('click', keepAwake);
   document.addEventListener('touchstart', keepAwake, { passive: true });
 
+  // ---------- iPhone: sacudir não pode abrir o aviso "Desfazer Digitação" ----------
+  // O iOS mostra o aviso se a página ainda guarda digitação para desfazer, mesmo com o campo já fora da tela.
+  // Não existe API para desligar. Mas quando um iframe sai da página, o WebKit esquece a digitação da página
+  // inteira: um iframe vazio que entra e sai na hora resolve (tirar o foco ou remover o campo não resolve).
+  // Só limpa quando ninguém está digitando: ao sair do campo e a cada estado do servidor (o campo pode sumir sem focusout).
+  let typed = false;
+  function forgetTyping() {
+    const el = document.activeElement;
+    if (!typed || (el && /^(INPUT|TEXTAREA)$/.test(el.tagName))) return;
+    typed = false;
+    const f = document.createElement('iframe');
+    f.style.display = 'none';
+    document.body.appendChild(f); document.body.removeChild(f);
+  }
+  document.addEventListener('input', () => { typed = true; }, true);
+  document.addEventListener('focusout', () => setTimeout(forgetTyping, 0));
+
   // contexto entregue às telas dos jogos
   function ctx() {
     return {
@@ -259,7 +276,7 @@ window.ARCADE = (() => {
     Array.from(el.querySelectorAll('[data-v]')).forEach(b => { b.onclick = () => send({ t: 'kick-vote', id: v.id, yes: b.getAttribute('data-v') === '1' }); });
   }
   // O celular sem sala (ou com sala que sumiu) desenha a tela de código mesmo sem estado.
-  function draw() { if (meta) drawVote(); if (meta && (S || (kind === 'phone' && (!room || noRoom)))) onState(ctx()); }
+  function draw() { if (meta) drawVote(); if (meta && (S || (kind === 'phone' && (!room || noRoom)))) onState(ctx()); forgetTyping(); }
 
   return {
     games,

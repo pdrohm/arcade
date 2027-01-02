@@ -35,6 +35,9 @@
     go: function () { tone(880, 0, .4, 'square', .09); tone(1320, 0, .4, 'square', .05); },
     launch: function () { noise(.5, .25, 2600); tone(180, 900, .45, 'sawtooth', .07); },
     boost: function () { noise(.35, .16, 2200); tone(260, 780, .3, 'sawtooth', .05); },
+    coin: function () { tone(988, 0, .07, 'square', .045); tone(1319, 0, .2, 'square', .045, .07); },
+    spring: function () { tone(170, 760, .32, 'triangle', .13); tone(340, 1100, .26, 'square', .025, .04); },
+    land: function () { noise(.14, .2, 500); tone(130, 55, .12, 'triangle', .1); },
     charge: function () { tone(700, 1050, .09, 'square', .035); },
     charge2: function () { tone(1050, 1570, .12, 'square', .04); },
     screech: function () { tone(820 + Math.random() * 160, 700, .1, 'sawtooth', .012); },
@@ -56,12 +59,12 @@
   // ---- motor: um oscilador grave por pessoa, com três "marchas" ------------------------------------------
   function engine(pid, k, people) {
     var a = ready(); if (!a) return;
-    var e = engines[pid], sp = Math.max(0, k.speed || 0), gear = Math.min(2, Math.floor(sp / 12.4)), t = a.currentTime;
+    var e = engines[pid], sp = Math.max(0, k.speed || 0), gear = Math.min(2, Math.floor(sp / 16.5)), t = a.currentTime;
     if (!e) {
       e = engines[pid] = { o: a.createOscillator(), g: a.createGain(), f: a.createBiquadFilter() };
       e.o.type = 'sawtooth'; e.f.type = 'lowpass'; e.f.frequency.value = 420; e.g.gain.value = 0; e.o.connect(e.f); e.f.connect(e.g); e.g.connect(a.destination); e.o.start();
     }
-    e.o.frequency.setTargetAtTime(52 + gear * 10 + (sp - gear * 12.4) * 4.6 + (k.boost > 0 ? 26 : 0) + (k.kart || 0) * 3, t, .06);
+    e.o.frequency.setTargetAtTime(52 + gear * 10 + (sp - gear * 16.5) * 3.5 + (k.boost > 0 ? 26 : 0) + (k.kart || 0) * 3, t, .06);
     e.g.gain.setTargetAtTime(k.respawn > 0 || k.finished ? 0 : (.028 + sp * .0007) / Math.sqrt(people), t, .08);
   }
   function quiet() {
@@ -70,12 +73,12 @@
   }
   function reset() { quiet(); karts = {}; seen = {}; seenCount = 0; }
   function events(g) {
-    var w = g.world, i, k, old, human = [], near = function (e) { for (var j = 0; j < human.length; j++) { var dx = human[j].x - e.x, dz = human[j].z - e.z; if (dx * dx + dz * dz < 900) return true; } return false; };
+    var w = g.world, i, k, old, human = [], near = function (e) { for (var j = 0; j < human.length; j++) { var dx = human[j].x - e.x, dz = human[j].z - e.z; if (dx * dx + dz * dz < (e.type === 'coin' ? 16 : 900)) return true; } return false; };
     for (i = 0; i < w.karts.length; i++) if (!w.karts[i].bot) human.push(w.karts[i]);
     for (i = 0; i < w.effects.length; i++) {
       var e = w.effects[i]; if (seen[e.id]) continue; seen[e.id] = 1; seenCount++;
       if (!near(e)) continue;   // o que acontece só entre CPUs, longe de todo mundo, não faz barulho
-      if (e.type === 'explosion') play('boom'); else if (e.type === 'hit') play('hit'); else if (e.type === 'boost') play('boost', 120); else if (e.type === 'launch') play('launch');
+      if (e.type === 'explosion') play('boom'); else if (e.type === 'hit') play('hit'); else if (e.type === 'boost') play('boost', 120); else if (e.type === 'launch') play('launch'); else if (e.type === 'coin') play('coin', 60); else if (e.type === 'spring') play('spring', 120); else if (e.type === 'land') play('land', 120);
     }
     if (seenCount > 600) { seen = {}; seenCount = 0; for (i = 0; i < w.effects.length; i++) seen[w.effects[i].id] = 1; }
     for (i = 0; i < human.length; i++) {
@@ -86,7 +89,7 @@
         if (g.mode === 'race' && k.lap > old.lap) { if (k.finished) play('finish'); else play(k.lap === 2 ? 'lastlap' : 'lap'); }
         if (g.mode === 'race' && k.position < old.position && w.time > 2.5 && !k.finished) play('up', 400);
         if (k.driftDir && k.driftCharge >= .65 && old.driftCharge < .65) play('charge');
-        if (k.driftDir && k.driftCharge >= 1.3 && old.driftCharge < 1.3) play('charge2');
+        if (k.driftDir && k.driftCharge >= 1.4 && old.driftCharge < 1.4) play('charge2');
       }
       if (k.driftDir && k.speed > 10) play('screech', 95);
       karts[k.pid] = { item: k.item, respawn: k.respawn, lap: k.lap, position: k.position, driftCharge: k.driftCharge || 0 };

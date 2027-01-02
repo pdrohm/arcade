@@ -27,6 +27,8 @@ Opções `o`: `top`, `side` (cores das faces), `ink: false` (sem contorno), `edg
 
 Desenho pintado com linha preta grossa perto da câmera fica feio: prefira sólido. Cada sólido custa 2 desenhos na placa; fique abaixo de uns 900 por quadro (`K.draws`).
 
-## Cenário grande e fixo (kart)
+## Cenário grande e fixo
+
+O KART não usa mais este motor: ele tem um próprio, em `shared/kart/world3d.js` com three.js. O resto desta seção vale para os outros jogos.
 
 `K.batch()` junta formas que não mudam em poucos desenhos; `K.drawBatch(lote, { T, X, Y, Z, near, noHull })` desenha o lote inteiro. `near` (metros) pontilha o que está perto demais da câmera. Para parede que some assim, use também `noHull`: sem ele, o avesso do contorno aparece como uma parede preta.

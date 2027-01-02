@@ -21,25 +21,41 @@ function lengthOf(m) {
 }
 function createBrain(level, random = Math.random) {
   const L = LEVELS[level] || LEVELS[1];
-  return { level: L, random, lane: (random() - .5) * 5, phase: random() * 6, held: 0, stuck: 0, escape: 0, escapeDir: 1, drift: false, driftFor: 0, wantsDrift: false, corner: false, launch: random() < L.launch ? -.05 - random() * .3 : null, target: null, retarget: 0, aim: 0 };
+  return { level: L, random, lane: (random() - .5) * 9, phase: random() * 6, held: 0, stuck: 0, escape: 0, escapeDir: 1, drift: false, driftFor: 0, wantsDrift: false, corner: false, launch: random() < L.launch ? -.05 - random() * .3 : null, target: null, retarget: 0, aim: 0 };
 }
 // Quanto a pista vira entre p e p + d (radianos por metro; + = direita).
 function bend(m, p, d, len) { return wrap(m.point(p + d / len).heading - m.point(p).heading) / d; }
 
+// Olha para onde cada obstáculo vai estar quando o kart chegar lá e troca de faixa se for bater.
+function dodge(s, k, b, m, len, p, lane) {
+  const sight = b.level.react < 1 ? 1.5 : .8, at = (t, side) => m.point((p + k.speed * t / len) % 1, side);
+  for (const a of m.actors) {
+    if (a.move === 'burst' || far(k, W.actorAt(m, a, s.time)) > 85) continue;
+    for (let t = .2; t <= sight; t += .2) {
+      const q = W.actorAt(m, a, s.time + t), me = at(t, lane);
+      if (a.move === 'stomp' ? far(q, me) > a.r + 2 : !q.on || far(q, me) > a.r + 2.4) continue;
+      const left = at(t, clamp(lane - 5, -6.5, 6.5)), right = at(t, clamp(lane + 5, -6.5, 6.5));
+      return far(q, left) > far(q, right) ? lane - 5 : lane + 5;
+    }
+  }
+  return lane;
+}
 function raceSteer(s, k, b) {
-  const m = W.map(s.map), len = lengthOf(m), n = m.nearest(k.x, k.z), look = 7 + k.speed * .42, p = n.progress;
+  const m = W.map(s.map), len = lengthOf(m), n = m.nearest(k.x, k.z), look = 7 + k.speed * .4, p = n.progress;
   const near = bend(m, p + 2 / len, 14, len), next = bend(m, p + 14 / len, 22, len);
   // por dentro na curva; na reta, a faixa preferida, uma caixa livre ou uma seta de turbo
-  let lane = Math.abs(next) > .016 ? clamp(next * 130, -4.6, 4.6) : b.lane;
+  let lane = Math.abs(next) > .016 ? clamp(next * 150, -5.4, 5.4) : b.lane;
   const ahead = q => { const a = angleTo(k, q), d = far(k, q); return d > 4 && d < 30 && Math.abs(a) < .5 ? d : 0; };
   const side = q => { const c = m.nearest(q.x, q.z); return (q.x - c.x) * Math.cos(c.heading) - (q.z - c.z) * Math.sin(c.heading); };
   let best = 99;
   if (!k.item) for (const q of s.pickups) { const d = ahead(q); if (d && q.cooldown <= .3 && d + Math.abs(angleTo(k, q)) * 20 < best) { best = d + Math.abs(angleTo(k, q)) * 20; lane = side(q); } }
   if (best === 99) for (const q of m.boosts) { const d = ahead(q); if (d && d + Math.abs(angleTo(k, q)) * 20 < best) { best = d + Math.abs(angleTo(k, q)) * 20; lane = side(q); } }
   if (b.level.react < 1) for (const q of s.projectiles) if (TRAPS.includes(q.type) && ahead(q)) { const at = side(q); if (Math.abs(at - lane) < 3) lane = at > 0 ? at - 4 : at + 4; }
+  if (best === 99 && k.coins < 10) m.coins.forEach((q, i) => { const d = ahead(q); if (d && s.coinWait[i] <= 0 && d < best) { best = d; lane = side(q); } });
   // não empurra quem está logo à frente: passa pelo lado
   for (const r of s.karts) if (r !== k && !r.finished && r.speed < k.speed - 1 && far(k, r) < 9 && Math.abs(angleTo(k, r)) < .3) { const at = side(r); lane = at > 0 ? at - 4 : at + 4; }
-  const to = m.point((p + look / len) % 1, clamp(lane, -6, 6)), wobble = Math.sin(s.time * 1.3 + b.phase) * b.level.wobble;
+  lane = dodge(s, k, b, m, len, p, lane);
+  const to = m.point((p + look / len) % 1, clamp(lane, -6.5, 6.5)), wobble = Math.sin(s.time * 1.3 + b.phase) * b.level.wobble;
   return { error: angleTo(k, to) + wobble * .25, near, next, off: n.distance > W.ROAD_WIDTH / 2 };
 }
 // Na batalha: caixa quando está sem item, rival quando tem; nunca pela lava nem de cara no muro.
@@ -47,6 +63,7 @@ function blocked(m, k, angle, reach) {
   for (let d = 3; d <= reach; d += 3) {
     const x = k.x + Math.sin(k.heading + angle) * d, z = k.z + Math.cos(k.heading + angle) * d;
     if (k.y < 1 && m.hazards.some(h => Math.hypot(x - h.x, z - h.z) < h.radius + 3)) return d;
+    if (W.rampWall(m, x, z, k.y, 1.8)) return d;
     if (m.barriers.some(w => k.y < w.height && Math.abs(x - w.x) < w.width / 2 + 1.8 && Math.abs(z - w.z) < w.depth / 2 + 1.8)) return d;
   }
   return 0;
@@ -101,14 +118,14 @@ function think(s, k, b, dt) {
   if (b.stuck > .8) { b.stuck = 0; b.escape = .7; b.escapeDir = turn.error > 0 ? 1 : -1; if (s.mode === 'battle') { b.escapeDir = b.random() < .5 ? -1 : 1; b.retarget = 0; } }
   let steer = clamp(turn.error * 2.6, -1, 1), throttle = true;
   if (b.escape > 0) { b.escape -= dt; steer = b.escapeDir; }
-  if (Math.abs(turn.error) > 1.3 && k.speed > 9) throttle = false;
+  if (Math.abs(turn.error) > 1.3 && k.speed > 12) throttle = false;
   if (turn.danger && k.speed > 11) throttle = false;
-  if (!L.drift && Math.abs(turn.near) > .05 && k.speed > 19) throttle = false;   // o nível fácil tira o pé na esquina
+  if (!L.drift && Math.abs(turn.near) > .036 && k.speed > 24) throttle = false;   // o nível fácil tira o pé na esquina
   // derrapagem: decide uma vez por curva e solta quando a curva acaba
-  const sharp = Math.abs(turn.near) > .034 && Math.sign(turn.near) === Math.sign(turn.error) && Math.abs(turn.error) > .12;
+  const sharp = Math.abs(turn.near) > .021 && Math.sign(turn.near) === Math.sign(turn.error) && Math.abs(turn.error) > .12;
   if (!sharp && !b.drift) b.corner = false;
-  if (sharp && !b.corner && !b.drift && k.speed > 15) { b.corner = true; b.drift = b.random() < L.drift; b.driftFor = 0; if (b.drift && Math.abs(steer) < .3) steer = .3 * Math.sign(turn.near); }
-  if (b.drift) { b.driftFor += dt; if (turn.error * (k.driftDir || Math.sign(turn.error)) < -.12 || Math.abs(turn.near) < .015 || b.driftFor > 2.2 || k.speed < 9) b.drift = false; }
+  if (sharp && !b.corner && !b.drift && k.speed > 18) { b.corner = true; b.drift = b.random() < L.drift; b.driftFor = 0; if (b.drift && Math.abs(steer) < .3) steer = .3 * Math.sign(turn.near); }
+  if (b.drift) { b.driftFor += dt; if (turn.error * (k.driftDir || Math.sign(turn.error)) < -.12 || Math.abs(turn.near) < .01 || b.driftFor > 2.6 || k.speed < 9) b.drift = false; }
   // item: espera a reação, mira com um pequeno erro e aperta uma vez só
   let item = false;
   if (k.item) { if (!b.held) b.aim = (b.random() - .5) * 2 * L.aim; b.held += dt; item = !k.lastItem && b.held > L.react && wantsItem(s, k, b, turn); if (item) b.held = 0; } else b.held = 0;

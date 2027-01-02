@@ -242,12 +242,12 @@
   }
   // Pista, rivais e nível: só quem é o primeiro piloto mexe; os outros leem o que foi escolhido.
   function options(c, host) {
-    const g = c.G, tracks = g.tracks || [], levels = g.levels || [], bots = Math.min(g.cpuCount || 0, 4 - g.roster.length);
+    const g = c.G, tracks = g.tracks || [], levels = g.levels || [], bots = Math.min(g.cpuCount || 0, 8 - g.roster.length);
     const chip = (a, value, label, sel) => `<button class="ks-chip ${sel ? 'sel' : ''}" data-a="${a}" data-value="${value}" aria-pressed="${!!sel}">${label}</button>`;
     const chosen = g.trackChoice === 'sorteio' ? 'Sorteio' : (tracks.find(t => t.id === g.trackChoice) || {}).name || g.trackName || '';
     if (!host) return `<div class="ks-block"><h3 class="ks-title">${g.mode === 'race' ? 'Pista' : 'Arena'}</h3><p class="ks-picked"><b>${c.esc(chosen)}</b>${bots > 0 ? ` · ${bots} CPU${bots > 1 ? 's' : ''}, nível ${c.esc(levels[g.cpuLevel] || '').toLowerCase()}` : ' · sem CPU'}</p></div>`;
     return `<div class="ks-block"><h3 class="ks-title">${g.mode === 'race' ? 'Pista' : 'Arena'}</h3><div class="ks-chips two">${tracks.map(t => chip('kart-track', t.id, c.esc(t.name), g.trackChoice === t.id)).join('')}${chip('kart-track', 'sorteio', '🎲 Sorteio', g.trackChoice === 'sorteio')}</div></div>
-      <div class="ks-block"><h3 class="ks-title">Rivais da CPU <small>entram nas vagas livres</small></h3><div class="ks-chips four">${[0, 1, 2, 3].map(n => chip('kart-cpus', n, n ? String(n) : 'Sem', g.cpuCount === n)).join('')}</div>
+      <div class="ks-block"><h3 class="ks-title">Rivais da CPU <small>entram nas vagas livres</small></h3><div class="ks-chips four">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => chip('kart-cpus', n, n ? String(n) : 'Sem', g.cpuCount === n)).join('')}</div>
       ${g.cpuCount ? `<div class="ks-chips three">${levels.map((name, i) => chip('kart-level', i, c.esc(name), g.cpuLevel === i)).join('')}</div>` : ''}</div>`;
   }
   const tiltBlock = () => `<div class="ks-block"><h3 class="ks-title">Direção</h3><button class="ks-switch ${tilt.want ? 'on' : ''}" data-a="kart-tilt" role="switch" aria-checked="${tilt.want}"><span class="ks-knob" aria-hidden="true"></span><b>Volante: girar o celular deitado</b></button><p class="ks-tilt ${tilt.state === 'denied' || tilt.state === 'none' ? 'bad' : ''}" role="status">${tilt.want && tilt.state === 'off' ? 'Deite o celular e gire para fazer a curva. O sensor liga quando você tocar em ESTOU PRONTO.' : TILT_TEXT[tilt.state]}</p></div>
@@ -292,7 +292,7 @@
       controller.root.querySelector('.kart-item').classList.toggle('empty', !item);
       controller.root.querySelector('.kart-boost').classList.toggle('cooldown', priv.boostCooldown > 0);
       for (const drift of [controller.root.querySelector('.kart-drift'), controller.tilt && controller.root.querySelector('.kart-tilt-drift')]) if (drift) {
-        drift.style.setProperty('--charge', Math.min(1, (priv.driftCharge || 0) / 2.5));
+        drift.style.setProperty('--charge', Math.min(1, (priv.driftCharge || 0) / 2.3));
         drift.classList.toggle('charged', priv.driftCharge >= .65);
       }
       controller.feedback(priv);

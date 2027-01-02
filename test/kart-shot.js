@@ -94,7 +94,8 @@ const GYRO = `window.__roll=0;setInterval(()=>{window.dispatchEvent(Object.assig
   // o piloto automático manda pelo celular da Ana; sem ele, vale o controle de verdade (só no --tilt)
   if (!has('tilt')) await ph.ev(`(()=>{const s=ARCADE.send;ARCADE.send=function(m){if(m&&m.t==='input'&&!m.__bot)return;return s.apply(this,arguments)}})()`);
   await say({ t: 'kart-start' });
-  await until(() => G.phase === 'countdown', 'contagem', 25000);
+  await until(() => G.phase === 'countdown', 'contagem', 25000).catch(e => { throw new Error(e.message + ` (fase ${G.phase}, ${G.error || 'sem erro'})`); });
+  await until(() => tv.ev(`!!(window.ARCADE&&ARCADE.kartRenderer)`), 'a pista na TV', 20000);
   const shot = async n => { await tv.shot(`${mode}-${n}-tv.jpg`); if (!has('nophone')) await ph.shot(`${mode}-${n}-cel.jpg`); };
   const shots = String(arg('shots', '3,8')).split(',').filter(Boolean); if (shots[0] === 'cd') { shots.shift(); await sleep(900); await shot('cd'); }
   const ana = G.roster.find(p => p.name === 'Ana').pid, ini = Date.now(); let on = true, busy = false;

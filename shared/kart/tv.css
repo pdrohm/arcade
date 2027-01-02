@@ -1,5 +1,5 @@
 /* KART na TV: cartazes no estilo "fliperama de papel" do Arcade (cartão branco, tinta #0f0f14, cantos retos,
-   sombra dura sem desfoque, verde da categoria ação #35d07f) por cima do canvas 2.5D.
+   sombra dura sem desfoque, verde da categoria ação #35d07f) por cima do canvas.
    Fontes do ui.css: Archivo (títulos), Pixelify Sans (números), JetBrains Mono (rótulos).
    Compatível com a TV da sala (Chrome 47): sem var(), grid, gap, inset ou clamp();
    1rem = 1% da largura da tela (regra do html em ui.css), então tudo escala de 1080p a 4K. */
@@ -7,6 +7,8 @@ body.kart-tv #game{display:block}body.kart-tv #stage{width:100%;height:calc(100v
 #kart-stage{position:relative;width:100%;height:100%;min-height:400px;overflow:hidden;background:#0f0f14;border:.25rem solid #0f0f14;font-family:'Archivo',sans-serif;color:#0f0f14}
 #kart-stage:after{content:"";position:absolute;z-index:1;top:0;left:0;right:0;bottom:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(15,15,20,.07) 0,rgba(15,15,20,.07) 1px,transparent 1px,transparent 4px)}
 #kart-canvas{display:block;width:100%;height:100%;image-rendering:-webkit-optimize-contrast;image-rendering:pixelated;image-rendering:crisp-edges}
+#kart-stage.is-3d:after{display:none}#kart-stage.is-3d #kart-canvas{image-rendering:auto}
+#kart-hud{position:absolute;z-index:1;top:0;left:0;width:100%;height:100%;pointer-events:none}
 #kart-overlay{position:absolute;z-index:2;top:0;left:0;right:0;bottom:0;pointer-events:none;display:flex;align-items:center;justify-content:center}
 #kart-stage .ki{display:block;width:100%;height:100%}#kart-stage .kart-hint .ki{width:1.6em;height:1.6em;margin-right:.6em}
 .kart-sticker{background:#fff;color:#0f0f14;border:.25rem solid #0f0f14;box-shadow:.55rem .55rem 0 #0f0f14}
@@ -29,6 +31,7 @@ body.kart-tv #game{display:block}body.kart-tv #stage{width:100%;height:calc(100v
 .kart-lobby .kart-track small b{display:inline-block;width:.8rem;height:.8rem;margin-right:.5rem;background:#35d07f;border:.12rem solid #0f0f14;vertical-align:-.05rem}
 .kart-lobby .kart-track h1{font-size:2.9rem;margin:.35rem 0 0}
 .kart-roster{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;width:100%;margin:1rem 0 .4rem}
+.kart-more{align-self:center;margin:1rem .7rem;padding:.5rem 1rem;border:.22rem solid #0f0f14;background:#3db4f2;color:#0f0f14;font-family:'Archivo',sans-serif;font-weight:900;font-size:1.4rem;box-shadow:.3rem .3rem 0 #0f0f14}
 .kart-pilot{position:relative;width:14.5rem;margin:1rem .7rem .7rem;padding:1rem .8rem .8rem;text-align:center}
 .kart-pilot.ready{-webkit-transform:translate(.2rem,.2rem);transform:translate(.2rem,.2rem);box-shadow:.3rem .3rem 0 #0f0f14}
 .kart-pilot .kp-portrait{width:5.8rem;height:5.8rem;margin:0 auto .6rem;border:.22rem solid #0f0f14;overflow:hidden}

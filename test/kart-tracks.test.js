@@ -43,7 +43,7 @@ for (const map of W.RACES) {
       assert.ok(length * .024 / Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) >= 13, `curva fechada demais em ${i}`);
     }
     for (const kind of ['spawns', 'boosts', 'pickups']) for (const p of map[kind]) assert.ok(map.nearest(p.x, p.z).distance <= 8, `${kind} fora da pista`);
-    assert.equal(map.spawns.length, 4);
+    assert.equal(map.spawns.length, 8);
   });
   test(`pista ${map.name}: a CPU termina as 3 voltas nos três níveis`, () => {
     for (const level of [0, 1, 2]) {
@@ -86,9 +86,9 @@ function room(names) {
 test('preparação: só o primeiro piloto muda pista, rivais e nível', () => {
   const { game, players, view } = room(['a', 'b']);
   try {
-    assert.equal(view().cpuCount, 3);
+    assert.equal(view().cpuCount, 7);
     game.action(players[1], { t: 'kart-track', id: 'neve' }); game.action(players[1], { t: 'kart-cpus', n: 0 }); game.action(players[1], { t: 'kart-level', n: 2 });
-    assert.notEqual(view().trackChoice, 'neve'); assert.equal(view().cpuCount, 3); assert.equal(view().cpuLevel, 1);
+    assert.notEqual(view().trackChoice, 'neve'); assert.equal(view().cpuCount, 7); assert.equal(view().cpuLevel, 1);
     game.action(players[0], { t: 'kart-track', id: 'neve' }); game.action(players[0], { t: 'kart-cpus', n: 1 }); game.action(players[0], { t: 'kart-level', n: 2 });
     assert.equal(view().track, 'neve'); assert.equal(view().cpuCount, 1); assert.equal(view().cpuLevel, 2);
     for (const bad of [{ t: 'kart-track', id: 'lua' }, { t: 'kart-track', id: 'caldeira' }, { t: 'kart-cpus', n: 9 }, { t: 'kart-cpus', n: 1.5 }, { t: 'kart-level', n: -1 }]) game.action(players[0], bad);
@@ -124,5 +124,44 @@ test('volante: vem ligado, o PRONTO pede o sensor e só a chave da tela desliga 
     if (answer !== 'ok') continue;
     p.ARCADE.phone.act('kart-tilt', { dataset: {} }, { send() {} });
     assert.equal(p.saved.kart_tilt, '0');
+  }
+});
+
+test('moeda: o kart pega, ela some da pista e volta depois', () => {
+  const s = Sim.createMatch(grid(0).slice(0, 1), 'race', 'aurora'), k = s.karts[0], c = W.map('race', 'aurora').coins[0];
+  Object.assign(k, { x: c.x, z: c.z, y: c.y, speed: 0 }); Sim.step(s, {}, STEP);
+  assert.equal(k.coins, 1); assert.ok(Sim.publicState(s).taken.includes(0)); assert.ok(s.effects.some(e => e.type === 'coin'));
+  const p = W.map('race', 'aurora').point(.5, 0); Object.assign(k, { x: p.x, z: p.z, y: p.y, speed: 0 });
+  for (let i = 0; i < 60 * 9; i++) Sim.step(s, {}, STEP);
+  assert.ok(!Sim.publicState(s).taken.includes(0));
+});
+
+test('mola: joga o kart para o alto em todas as pistas que têm mola', () => {
+  for (const m of W.RACES.concat(W.BATTLES)) for (const q of m.springs) {
+    const s = Sim.createMatch(grid(0).slice(0, 1), W.RACES.includes(m) ? 'race' : 'battle', m.id), k = s.karts[0];
+    Object.assign(k, { x: q.x, z: q.z, y: q.y, speed: 20 }); let top = k.y;
+    for (let i = 0; i < 40; i++) { Sim.step(s, {}, STEP); top = Math.max(top, k.y); }
+    assert.ok(top > q.y + 2.5, m.id + ': subiu só ' + (top - q.y).toFixed(1));
+  }
+});
+
+test('obstáculos: a TV e o servidor fazem a mesma conta, e todos ficam dentro do mapa', () => {
+  for (const m of W.RACES.concat(W.BATTLES)) {
+    assert.ok(m.actors.length, m.id + ' sem obstáculo');
+    for (const a of m.actors) for (let t = 0; t < 30; t += .5) {
+      const q = W.actorAt(m, a, t); assert.deepEqual(q, W.actorAt(m, a, t));
+      assert.ok([q.x, q.y, q.z, q.heading, q.spin].every(Number.isFinite), m.id + ' ' + a.type + ' em ' + t);
+      if (m.nearest) assert.ok(m.nearest(q.x, q.z).distance < 14, m.id + ' ' + a.type + ' longe da pista');
+    }
+  }
+});
+
+test('rampa é sólida pelos lados e pelo fundo, e livre para subir', () => {
+  for (const m of [...W.RACES, ...W.BATTLES]) for (const r of m.ramps) {
+    const s = Math.sin(r.heading), c = Math.cos(r.heading), at = (along, side) => [r.x + s * along + c * side, r.z + c * along - s * side];
+    const top = r.length / 2 - .5, [x, z] = at(top, r.width / 2 - .2), hit = W.rampWall(m, x, z, r.y, 1.1);
+    assert.ok(hit && hit.push > 0, `${m.id}: dentro da rampa`);
+    assert.equal(W.rampWall(m, x + hit.x * (hit.push + .01), z + hit.z * (hit.push + .01), r.y, 1.1), null, `${m.id}: sai de uma vez`);
+    for (let along = -r.length / 2; along <= r.length / 2; along += .5) { const [px, pz] = at(along, 0); assert.equal(W.rampWall(m, px, pz, r.y + (along / r.length + .5) * r.height, 1.1), null, `${m.id}: sobe`); }
   }
 });

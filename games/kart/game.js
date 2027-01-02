@@ -30,7 +30,7 @@ module.exports = {
     let tvReady = false, countdown = 3, error = '', loop = null, inputs = new Map();
     let previous = 0, accumulator = 0, streamClock = 0, phaseClock = 0, disposed = false;
     // CPUs ficam fora do roster: o roster é só de pessoas (dono, prontos, saídas e trocas de pid).
-    let cpus = [], brains = new Map(), cpuCount = 3, cpuLevel = 1, goAt = 0;
+    let cpus = [], brains = new Map(), cpuCount = 7, cpuLevel = 1, goAt = 0;
     const choice = { race: 'aurora', battle: 'forte' }; let track = 'aurora';
     const now = () => performance.now();
     const validTrack = (m, id) => id === 'sorteio' || TRACKS[m].some(t => t.id === id);
@@ -42,7 +42,7 @@ module.exports = {
     }
     function shuffled(list) { return list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]); }
     function makeCpus() {
-      const n = Math.min(cpuCount, 4 - roster.length), names = shuffled(Cpu.NAMES), used = new Set(roster.map(p => p.color));
+      const n = Math.min(cpuCount, 8 - roster.length), names = shuffled(Cpu.NAMES), used = new Set(roster.map(p => p.color));
       const drivers = shuffled(DRIVERS.map((_, i) => i).filter(i => !roster.some(p => p.driver === i)));
       cpus = []; brains = new Map();
       for (let i = 0; i < n; i++) {
@@ -116,7 +116,7 @@ module.exports = {
           mode = msg.mode; previewTrack(); for (const x of roster) x.ready = false;
         }
         if (msg.t === 'kart-track' && host && validTrack(mode, msg.id)) { choice[mode] = msg.id; previewTrack(); }
-        if (msg.t === 'kart-cpus' && host && Number.isInteger(msg.n) && msg.n >= 0 && msg.n <= 3) cpuCount = msg.n;
+        if (msg.t === 'kart-cpus' && host && Number.isInteger(msg.n) && msg.n >= 0 && msg.n <= 7) cpuCount = msg.n;
         if (msg.t === 'kart-level' && host && Number.isInteger(msg.n) && Cpu.LEVELS[msg.n]) cpuLevel = msg.n;
         if (msg.t === 'kart-select') {
           if (Number.isInteger(msg.driver) && msg.driver >= 0 && msg.driver < DRIVERS.length) p.driver = msg.driver;
@@ -182,7 +182,7 @@ module.exports = {
         setupAgain();
         if (data.version !== 1) { roster = api.players.slice(0, 4).map(entrant); return; }
         mode = data.mode === 'battle' ? 'battle' : 'race';
-        if (Number.isInteger(data.cpuCount)) cpuCount = Math.max(0, Math.min(3, data.cpuCount));
+        if (Number.isInteger(data.cpuCount)) cpuCount = Math.max(0, Math.min(7, data.cpuCount));
         if (Cpu.LEVELS[data.cpuLevel]) cpuLevel = data.cpuLevel;
         for (const m of ['race', 'battle']) if (data.choice && validTrack(m, data.choice[m])) choice[m] = data.choice[m];
         previewTrack();

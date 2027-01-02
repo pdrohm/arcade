@@ -15,6 +15,7 @@ const path = require('path');
 
 const RAIZ = path.join(__dirname, '..');
 const IGNORAR = ['shared/kart/simulation.js',   // só o servidor roda a simulação; o resto do KART a TV carrega
+  'shared/kart/models3d.js', 'shared/kart/world3d.js',   // 3D do KART: a TV só carrega se tiver WebGL2
   'shared/ext/game.js', 'shared/ext/phone.js',   // jogos de fora: servidor e celular (a TV carrega só shared/ext/tv.js)
   'shared/bash/engine.js', 'shared/bash/phone.js',   // jogos de arena: servidor e celular (a TV carrega só shared/bash/tv.js)
   'shared/motion/engine.js', 'shared/motion/phone.js', 'shared/motion/props.js', 'shared/motion/sensor.js', 'shared/motion/simkit.js'];   // jogos de movimento: idem (a TV carrega shared/motion/tv.js)
