@@ -253,7 +253,8 @@
         if (p.kind === 'conf') { c.globalAlpha = Math.min(1, k * 3); c.fillStyle = p.color; c.save(); c.translate(p.x + Math.sin(p.age * 5 + i) * p.size, p.y); c.rotate(p.age * 4 + i); c.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); c.restore(); continue; }
         if (!flat && p.y < 0.02 && p.g) { p.y = 0.02; p.vy *= -0.35; p.vx *= 0.7; p.vz *= 0.7; }
         q = flat ? { x: this.ux(p.x), y: this.uy(p.y), s: this.u, d: 1 } : this.p(p.x, p.y, p.z); if (q.d < 0.2) continue;
-        if (p.kind === 'dot') { c.fillStyle = p.color; c.globalAlpha = Math.min(1, k * 1.5); r = Math.max(2, p.size * q.s * (0.5 + k * 0.5)); c.fillRect(q.x - r / 2, q.y - r / 2, r, r); }
+        if (p.kind === 'dot' && this.three && !flat) this.debris(p, k, p.size * (0.5 + k * 0.5));
+        else if (p.kind === 'dot') { c.fillStyle = p.color; c.globalAlpha = Math.min(1, k * 1.5); r = Math.max(2, p.size * q.s * (0.5 + k * 0.5)); c.fillRect(q.x - r / 2, q.y - r / 2, r, r); }
         else if (p.kind === 'ring') { c.globalAlpha = k; if (flat) { c.beginPath(); c.arc(q.x, q.y, p.size * (1 - k * 0.8) * q.s, 0, Math.PI * 2); c.strokeStyle = p.color; c.lineWidth = this.H * 0.01 * k + 1; c.stroke(); } else this.disc(p.x, p.y, p.z, p.size * (1 - k * 0.8), null, p.color, 'y', this.H * 0.01 * k + 1); }
         else if (p.kind === 'text') { c.globalAlpha = Math.min(1, k * 2); this.text(p.text, q.x, q.y, this.H * 0.055, p.color, 'center', INK); }
       }
@@ -323,14 +324,31 @@
   // ---------- desenho geral ----------
   function Renderer(canvas, game) {
     this.canvas = canvas; this.game = game; this.K = new Kit(canvas, game); this.buf = []; this.G = null; this.seen = {}; this.dead = false; this.last = 0; this.phaseAt = 0; this.lastCount = -1;
-    this.base = 0; this.baseAt = 0; this.ban = null; this.sayN = -1; this.turn = -1; this.pend = [];
+    this.base = 0; this.baseAt = 0; this.ban = null; this.sayN = -1; this.turn = -1; this.pend = []; this.slow = 0; this.cap = 1280;
+    this.go3();
     var self = this; this.resize(); this.onResize = function () { self.resize(); }; window.addEventListener('resize', this.onResize);
     var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(f, 16); };
     function loop() { if (self.dead) return; try { self.draw(); } catch (e) { self.error = String(e && e.stack || e); if (!self.warned && window.console) { self.warned = true; console.error(self.error); } } raf(loop); }
     raf(loop);
   }
+  // v2 em 3D (shared/motion/ink3d.js). Sem WebGL, ou se a máquina não aguentar, fica no desenho 2D
+  Renderer.prototype.go3 = function () {
+    if (!window.Ink3D || !window.Ink3D.ok()) return;
+    try { window.Ink3D.attach(this.K); this.cap = 1920; } catch (e) { this.drop3(); }
+  };
+  Renderer.prototype.drop3 = function () {   // volta ao 2D: canvas novo, sem os ganchos do 3D
+    var old = this.canvas, cv = old.cloneNode(false), K = this.K, k;
+    if (K.drop3) K.drop3(); window.Ink3D.off(); if (old.parentNode) old.parentNode.replaceChild(cv, old);
+    this.canvas = cv; this.K = new Kit(cv, this.game); for (k in { seats: 1, parts: 1, time: 1 }) if (K[k] !== undefined) this.K[k] = K[k];
+    this.cap = 1280; this.resize();
+  };
+  Renderer.prototype.pace = function (ms) {   // lento por uns 3 s: primeiro baixa a resolução, depois larga o 3D
+    if (document.hidden || ms > 400) return;
+    this.slow = Math.max(0, this.slow + (ms > 42 ? 1 : -1.5)); if (this.slow < 70) return;
+    this.slow = 0; if (this.cap > 1280) { this.cap = 1280; this.resize(); } else this.drop3();
+  };
   Renderer.prototype.resize = function () {
-    var r = this.canvas.getBoundingClientRect(), w = Math.round(r.width) || 1280, h = Math.round(r.height) || 720, k = Math.min(1, 1280 / w), K = this.K;
+    var r = this.canvas.getBoundingClientRect(), w = Math.round(r.width) || 1280, h = Math.round(r.height) || 720, k = Math.min(1, this.cap / w), K = this.K;
     this.canvas.width = Math.round(w * k); this.canvas.height = Math.round(h * k); K.W = this.canvas.width; K.H = this.canvas.height; K.u = Math.min(K.W / 16, K.H / 9);
   };
   Renderer.prototype.reset = function () { this.buf = []; this.seen = {}; this.pend = []; this.ban = null; this.sayN = -1; this.turn = -1; this.K.clearParts(); this.K.trails = {}; this.K.cam = null; this.K.camId = null; };
@@ -368,16 +386,18 @@
   Renderer.prototype.draw = function () {
     var K = this.K, c = K.ctx, G = this.G, game = this.game, n = Date.now(), W = K.W, H = K.H, i, C = (G && G.scene) || null;
     K.dt = this.last ? Math.min(0.05, (n - this.last) / 1000) : 0.016; this.last = n; K.time += K.dt;
+    if (K.three) { if (K.screen3.lost) { this.drop3(); return; } this.pace(n - this.lastDraw); this.lastDraw = n; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = game.bg || '#1b2a3a'; c.fillRect(0, 0, W, H);
     if (!G) return;
     var S = this.state(), k = (n - this.phaseAt) / 1000;
     if (S) {
       // cenário novo ainda não chegou inteiro (o quadro rápido veio antes): espera
       if (game.camera) K.look(game.camera(K, S, G, C)); else K.cam = null;
-      if (K.shakeAmt > 0.2) { c.translate((Math.random() - 0.5) * K.shakeAmt, (Math.random() - 0.5) * K.shakeAmt); K.shakeAmt *= Math.pow(0.02, K.dt); } else K.shakeAmt = 0;
+      if (K.three) { K.sx = K.sy = 0; K.begin3(); }
+      if (K.shakeAmt > 0.2) { K.sx = (Math.random() - 0.5) * K.shakeAmt; K.sy = (Math.random() - 0.5) * K.shakeAmt; c.translate(K.sx, K.sy); if (K.three) K.sync3(); K.shakeAmt *= Math.pow(0.02, K.dt); } else K.shakeAmt = 0;
       for (i = 0; i < this.pend.length; i++) if (game.fx) game.fx(K, this.pend[i], S, G);
       this.pend = [];
-      game.draw(K, S, G, C); K.flush(); K.drawParts();
+      game.draw(K, S, G, C); K.flush(); K.drawParts(); if (K.three) K.end3();
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
       if (G.phase !== 'ready' && G.phase !== 'loading' && G.phase !== 'results') { if (game.over) game.over(K, S, G, C); cards(K, S, G, game); }
     }
@@ -394,7 +414,7 @@
       banner(K, G.seats.length < 2 ? 'FIM!' : names.length ? names.join(' e ').toUpperCase() + (names.length > 1 ? ' VENCERAM!' : ' VENCEU!') : 'FIM DE JOGO', G.seats.length < 2 ? G.final.scores[0] : '', names.length ? G.seats[w[0]].color : '#ffce1f', k, 99);
     }
   };
-  Renderer.prototype.dispose = function () { this.dead = true; window.removeEventListener('resize', this.onResize); };
+  Renderer.prototype.dispose = function () { this.dead = true; if (this.K.drop3) this.K.drop3(); window.removeEventListener('resize', this.onResize); };
 
   // ---------- cartazes HTML ----------
   function esc(s) { return A.esc ? A.esc(s) : String(s); }
@@ -453,6 +473,6 @@
   }
   window.MotionTV = {
     current: null,
-    register: function (id, game) { need([['BashTV', '/shared/bash/tv.js'], ['MotionGrips', '/shared/motion/grips.js']], function () { B = window.BashTV; makeKit(); register(id, game); }); },
+    register: function (id, game) { need([['BashTV', '/shared/bash/tv.js'], ['MotionGrips', '/shared/motion/grips.js'], ['Ink3D', '/shared/motion/ink3d.js']], function () { B = window.BashTV; makeKit(); register(id, game); }); },
   };
 })();

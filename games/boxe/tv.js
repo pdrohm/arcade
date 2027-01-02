@@ -161,6 +161,191 @@
       K.disc(F.cx, .01, 0, .75, '#f1f0ea', INK);
     }
   }
+
+  // ---------- versão 3D (K.three): tudo sólido com traço de tinta ----------
+  function mulv(v, k) { return [v[0] * k, v[1] * k, v[2] * k]; }
+  function boxer3(K, o) {
+    var c = K.ctx, H = o.size || 1, W = o.wide || 1, th = o.th || 0, sn = Math.sin(th), cs = Math.cos(th), rx = o.dz, rz = -o.dx, dS = o.dS || 0, L = o.lean || 0, i, side, a, g, head, ga = c.globalAlpha, hip, st, w1, sh, el, gl, hot, r, v, m, q, cr = o.crouch || 0, bare = !o.shirt, trim = o.rv === 3 ? '#ffce1f' : '#ffffff';
+    function P(fw, up, lat) {
+      var k = clamp(up / 1.5, 0, 1.3), f2, u2; lat += dS * .7 * k * Math.sqrt(k); up -= Math.abs(dS) * .26 * k; fw += L * up - Math.abs(dS) * .06 * k;
+      f2 = fw * cs - up * sn; u2 = up * cs + fw * sn + sn * .22;
+      return [o.x + (o.dx * f2 + rx * lat) * H, o.y + u2 * H, o.z + (o.dz * f2 + rz * lat) * H];
+    }
+    var F = [o.dx * cs * H, sn * H, o.dz * cs * H], U = [-o.dx * sn * H, cs * H, -o.dz * sn * H], R = [rx * H, 0, rz * H];
+    function egg(p, w, h, d, col, op) { K.solid('ball', p, mulv(R, w), mulv(U, h), mulv(F, d), col, op); }
+    if (o.alpha) c.globalAlpha = ga * o.alpha;
+    hip = .68 - cr * .2; w1 = .5 + W * .5;
+    // pernas, meia e tênis
+    for (i = 0; i < 2; i++) {
+      side = i ? 1 : -1; st = [side > 0 ? -.2 : .2, .13, side * .2 * W]; if (o.hang) st = [-.05 + side * Math.sin(o.time * 7) * .12, .12, side * .16];
+      a = P(0, hip, side * .13 * W); q = P(st[0], st[1], st[2]); m = P(st[0] * .5 + .09 + cr * .12, (hip + st[1]) / 2 + .02, side * .18 * W);
+      K.tube(a, m, .095 * H * w1, o.skin); K.tube(m, q, .075 * H * w1, o.skin);
+      K.tube(P(st[0], st[1] + .11, st[2]), P(st[0], st[1] - .03, st[2]), .088 * H * w1, '#ffffff'); egg(P(st[0] + .07, st[1] - .05, st[2]), .1, .08, .18, o.gl); egg(P(st[0] + .07, st[1] - .1, st[2]), .105, .035, .19, '#ffffff');
+      K.tube(a, [(a[0] * .42 + m[0] * .58), (a[1] * .42 + m[1] * .58), (a[2] * .42 + m[2] * .58)], .155 * H * w1, o.col);
+    }
+    egg(P(0, hip + .02, 0), .25 * W, .17, .2 * w1, o.col);
+    // barriga, peito, cinto
+    egg(P(.03, hip + .26, 0), (o.rv === 0 ? .27 : .22) * W, .26, (o.rv === 0 ? .29 : .19) * w1, o.shirt || o.skin); egg(P(.03, 1.13 - cr * .15, 0), .285 * W, .22, .2 * w1, o.shirt || o.skin);
+    if (bare && o.rv !== 1) for (i = -1; i < 2; i += 2) egg(P(.13 * w1, 1.13 - cr * .15, i * .115 * W), .115 * W, .09, .09, o.skin, { ink: false });
+    if (o.rv === 1) egg(P(.045, 1.1 - cr * .15, 0), .292 * W, .17, .205 * w1, o.col);
+    if (o.shirt) { egg(P(.03, 1.02 - cr * .15, 0), .285 * W, .055, .205, o.col, { ink: false }); }
+    K.solid('tube', P(.005, hip + .13, 0), mulv(R, .262 * W), mulv(U, .1), mulv(F, .225 * w1), trim); egg(P(.235 * w1, hip + .13, 0), .07, .06, .025, o.rv === 3 ? '#f0443a' : '#ffce1f');
+    // braços e luvas
+    for (i = 0; i < 2; i++) {
+      side = i ? 1 : -1; g = glove(o, side); a = o.an['g' + i]; if (!a) a = o.an['g' + i] = g; a = o.an['g' + i] = mix3(a, g, 1 - Math.exp(-42 * K.dt));
+      gl = P(a[0], a[1], a[2]); sh = P(.03, 1.2 - cr * .15, side * .27 * W); hot = o.e > 0 && o.h === side; r = (o.gr || .19) * (hot && o.te ? 1.25 + Math.sin(K.time * 30) * .08 : 1) * H;
+      v = [a[0] - .03, a[1] - 1.2, a[2] - side * .27 * W]; m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); q = Math.max(0, .62 - m) * .55;
+      el = P((a[0] + .03) / 2 - q * .2, (a[1] + 1.2) / 2 - q, (a[2] + side * .27 * W) / 2 + side * q * .5);
+      egg(sh, .115 * w1, .115 * w1, .115 * w1, o.skin); K.tube(sh, el, .083 * H * w1, o.skin); K.tube(el, gl, .07 * H * w1, o.skin);
+      glove3(K, gl, el, r, hot && o.te && Math.sin(K.time * 34) > 0 ? '#ffffff' : o.gl, mulv(R, -side), K.eye);
+      if (hot && o.te) { q = r * (1.5 + (K.time * 3 % 1) * .7); halo(K, gl, q, '#f0443a', 6); }
+      if (hot && o.e > 1 && o.e < 2.2) K.trail('gl' + o.id, gl[0], gl[1], gl[2], o.gl, .34 * H); else if (hot) K.noTrail('gl' + o.id);
+    }
+    head = P(.1, 1.6 - cr * .2 + (o.bob || 0) * .5, 0); K.tube(P(.04, 1.3 - cr * .17, 0), head, .09 * H * w1, o.skin);
+    head3(K, o, head, .27 * H, F, U, R, H); c.globalAlpha = ga; return head;
+  }
+  function halo(K, p, r, col, px) { var i, l = [], a; for (i = 0; i <= 28; i++) { a = i / 28 * 6.2832; l.push([p[0] + (K.R[0] * Math.cos(a) + K.UP[0] * Math.sin(a)) * r, p[1] + (K.R[1] * Math.cos(a) + K.UP[1] * Math.sin(a)) * r, p[2] + (K.R[2] * Math.cos(a) + K.UP[2] * Math.sin(a)) * r]); } K.ribbon(l, INK, 0, 0, 1, px + 5); K.ribbon(l, col, 0, 0, 1, px); }
+  // luva: punho branco, almofada, polegar e brilho; aponta do cotovelo para a frente
+  function glove3(K, p, el, r, col, inn, eye) {
+    var d = [p[0] - el[0], p[1] - el[1], p[2] - el[2]], m = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) || 1, n, u, k; d = mulv(d, 1 / m);
+    k = inn[0] * d[0] + inn[1] * d[1] + inn[2] * d[2]; n = [inn[0] - d[0] * k, inn[1] - d[1] * k, inn[2] - d[2] * k]; m = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (m < .05) { n = [0, 1, 0]; m = 1; } n = mulv(n, 1 / m); u = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]];
+    function at(a, b, e) { return [p[0] + (d[0] * a + n[0] * b + u[0] * e) * r, p[1] + (d[1] * a + n[1] * b + u[1] * e) * r, p[2] + (d[2] * a + n[2] * b + u[2] * e) * r]; }
+    K.rod(at(-1.25, 0, 0), at(-.55, 0, 0), r * .62, '#ffffff'); K.solid('ball', p, mulv(n, r * .98), mulv(u, r * .94), mulv(d, r * 1.06), col); K.solid('ball', at(.1, .78, .25), mulv(n, r * .36), mulv(u, r * .36), mulv(d, r * .6), col);
+    k = [eye.x - p[0], eye.y + 1.5 - p[1], eye.z - p[2]]; m = Math.sqrt(k[0] * k[0] + k[1] * k[1] + k[2] * k[2]); k = mulv(k, r * .9 / m); K.solid('dot', [p[0] + k[0] - K.R[0] * r * .2, p[1] + k[1] + r * .12, p[2] + k[2] - K.R[2] * r * .2], [r * .2, 0, 0], [0, r * .14, 0], [0, 0, r * .2], '#ffffff', { ink: false, flat: true });
+  }
+  function head3(K, o, h, r, F, U, R, H) {
+    var cam = K.eye, vx = cam.x - h[0], vz = cam.z - h[2], m = Math.sqrt(vx * vx + vz * vz) || 1, front = (vx * o.dx + vz * o.dz) / m, i, v = RV[o.rv], hurt = o.st === 3 || o.st === 4 || o.st === 5, ro = o.st === 3 ? Math.sin(K.time * 40) * .2 : 0, t, up = [U[0] / H, U[1] / H, U[2] / H], f, l, no = { ink: false };
+    // a cabeça vira um pouco para quem assiste, para o rosto aparecer
+    f = front > -.4 && !(o.th > .6) ? [o.dx * .75 + vx / m * .62, 0, o.dz * .75 + vz / m * .62] : [F[0] / H, F[1] / H, F[2] / H]; m = Math.sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]) || 1; f = mulv(f, 1 / m);
+    if (ro) { up = [up[0] + K.R[0] * ro, up[1], up[2] + K.R[2] * ro]; } l = [up[1] * f[2] - up[2] * f[1], up[2] * f[0] - up[0] * f[2], up[0] * f[1] - up[1] * f[0]];
+    function at(a, b, e) { return [h[0] + (l[0] * a + up[0] * b + f[0] * e) * r, h[1] + (l[1] * a + up[1] * b + f[1] * e) * r, h[2] + (l[2] * a + up[2] * b + f[2] * e) * r]; }
+    function egg(a, b, e, x, y, z, col, op) { K.solid(x > .3 ? 'ball' : 'dot', at(a, b, e), mulv(l, x * r), mulv(up, y * r), mulv(f, z * r), col, op); }
+    function bar3(a, b, w, col, op) { K.tube(at(a[0], a[1], a[2]), at(b[0], b[1], b[2]), w * r, col, op); }
+    if (o.rv < 0) {   // jogador: capacete fofo na cor dele
+      egg(0, .03, -.06, 1.06, 1.06, 1.06, o.col);
+      for (i = -1; i < 2; i += 2) egg(i * 1.0, -.1, .1, .26, .48, .42, o.col);
+      if (front < -.25) { K.torus(at(0, -.12, -.06), r * 1.03, '#ffffff', up, 1.5); K.pic(K.label(String(o.id + 1), '#ffffff', INK), at(0, .42, -1.02), r * 1.1 * K.label(String(o.id + 1), '#ffffff', INK).width / 96, r * 1.1, { near: .12 * r }); }
+      else { K.pic(K.faceCanvas(o.id), at(0, 0, .2), r * 2.5, r * 2.5, { near: r * .92, roll: -ro - (o.th > .6 ? o.th * (o.dx * K.R[0] > 0 ? -1 : 1) : 0) }); t = []; for (i = 0; i <= 8; i++) { m = (-.95 + i / 8 * 1.9); t.push(at(Math.sin(m) * .9, .62 + Math.cos(m) * .06, Math.cos(m) * .9)); } for (i = 1; i < t.length; i++) K.tube(t[i - 1], t[i], r * .2, o.col); }
+      return;
+    }
+    egg(0, 0, 0, 1, 1, .96, v.skin); for (i = -1; i < 2; i += 2) egg(i * 1.0, 0, 0, .18, .24, .16, v.skin);
+    if (o.rv === 0) { K.solid('dome', at(0, .3, -.08), mulv(l, r * 1.02), mulv(up, r * .78), mulv(f, r * 1.0), v.hair); for (i = -1; i < 2; i++) egg(i * .42, .5, .72, .3, .16, .22, v.hair); }
+    if (o.rv === 1) { for (i = 0; i < 7; i++) { m = i / 6 * 3.1416; egg(Math.cos(m) * .92, .28 + Math.sin(m) * .72, -.3, .44, .44, .44, v.hair); } for (i = -1; i < 2; i += 2) egg(i * .55, .05, -.75, .5, .6, .4, v.hair); K.torus(at(0, .46, 0), r * .9, '#ffce1f', up, 1.6); }
+    if (o.rv === 2) { egg(0, .42, -.28, 1.18, 1.05, 1.02, v.hair); }
+    if (o.rv === 3) { K.solid('dome', at(0, .2, -.12), mulv(l, r * 1.03), mulv(up, r * .6), mulv(f, r * .98), v.hair); K.solid('tube', at(0, .72, 0), mulv(l, r * .8), mulv(up, r * .42), mulv(f, r * .8), '#ffce1f'); for (i = 0; i < 7; i++) { m = i / 7 * 6.2832; K.cone(at(Math.sin(m) * .72, .86, Math.cos(m) * .72), at(Math.sin(m) * .86, 1.5, Math.cos(m) * .86), r * .24, '#ffce1f'); } egg(0, .74, .8, .13, .13, .08, '#f0443a'); }
+    egg(0, -.1, 1.0, .17, .15, .15, v.skin);
+    for (i = -1; i < 2; i += 2) {
+      if (hurt) { bar3([i * .38 - .15, .24, .93], [i * .38 + .15, -.02, .96], .05, INK, no); bar3([i * .38 + .15, .24, .93], [i * .38 - .15, -.02, .96], .05, INK, no); continue; }
+      egg(i * .36, .1, .84, .24, .27, .14, '#ffffff'); egg(i * .33, .06, .96, .11, .13, .06, INK, no);
+      if (o.rv === 0) { if (!o.yw) egg(i * .36, .2, .87, .26, .2, .15, v.skin); } else bar3([i * .14, .36, .97], [i * .6, o.te ? .56 : .46, .84], .075, o.rv === 1 ? '#8c2320' : INK, no);
+    }
+    if (o.rv === 3) { bar3([0, -.3, 1.02], [-.38, -.36, .92], .1, INK, no); bar3([0, -.3, 1.02], [.38, -.36, .92], .1, INK, no); }
+    if (o.rv === 0) bar3([-.22, -.34, .94], [.22, -.34, .94], .045, v.hair, no);
+    if (o.yw || hurt || o.te) egg(0, -.52, .82, o.yw ? .28 : .2, o.yw ? .3 : .2, .12, '#8c2320');
+    else if (o.rv === 2) egg(0, -.4, .86, .3, .14, .1, '#ffffff');
+    else { bar3([-.2, -.58, .82], [0, -.52, .88], .045, '#8c2320', no); bar3([.2, -.58, .82], [0, -.52, .88], .045, '#8c2320', no); }
+  }
+  function star3(K, p, r, col, sp) {   // estrela sólida que gira
+    var i, a, l = [], b = [], x = Math.cos(sp), z = Math.sin(sp), k; for (i = 0; i < 10; i++) { a = i / 10 * 6.2832; k = i % 2 ? r * .45 : r; l.push([p[0] + Math.sin(a) * k * x, p[1] + Math.cos(a) * k, p[2] + Math.sin(a) * k * z]); } K.poly(l, col, INK, 3);
+  }
+  function stand3(K, x, z, w, d, rows, side, y0) {   // degraus da arquibancada; side = -1/1 dos lados, 0 no fundo
+    var r, h = [['#4a3f86', '#5d51a3'], ['#3f3574', '#52478f']]; for (r = 0; r < rows; r++) { if (side) K.box(x + side * r * d, y0 - 1, z, d, 1.1 + r * .75, w, h[r % 2][0], { top: h[r % 2][1] }); else K.box(x, y0 - 1, z + r * d, w, 1.1 + r * .75, d, h[r % 2][0], { top: h[r % 2][1] }); }
+  }
+  function lamp3(K, x, y, z, tx, tz, col) {   // refletor preso na treliça
+    var d = [tx - x, -y, tz - z], m = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); d = mulv(d, 1 / m);
+    K.rod([x, y, z], [x + d[0] * .5, y + d[1] * .5, z + d[2] * .5], .24, '#3a3a4c'); K.rod([x + d[0] * .5, y + d[1] * .5, z + d[2] * .5], [x + d[0] * .62, y + d[1] * .62, z + d[2] * .62], .32, col, { flat: true, top: '#ffffff' });
+  }
+  function truss3(K, a, b, n) {
+    var i, t, u; function at(t2, h) { return [a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2 + h, a[2] + (b[2] - a[2]) * t2]; }
+    K.tube(a, b, .07, '#9a9ab4', { caps: false }); K.tube(at(0, .5), at(1, .5), .07, '#9a9ab4', { caps: false }); for (i = 0; i < n; i++) { t = i / n; u = (i + 1) / n; K.tube(at(t, i % 2 ? .5 : 0), at(u, i % 2 ? 0 : .5), .045, '#77778f', { caps: false }); }
+  }
+  function arena3(K, S, wild) {
+    var c = K.ctx, i, two = S.fights.length > 1, th = S.lv === 'campeonato' && S.ladder ? RV[S.ladder[Math.min(S.at, S.ladder.length - 1)]].bg : ['#7c6bd6', '#5a49b8'], j = wild ? .45 : .08, x, w, sx = two ? 8.2 : 6.4, lab;
+    K.sky('#1d1a33', '#3a3266'); K.ground('#241f3d');
+    K.box(0, -1.4, 2, 64, .3, 30, '#2f2852', { stroke: null }); K.box(0, -1.1, 12.2, 44, 9.5, .5, '#2a2450', { top: '#3a3266' });
+    c.save(); for (i = 0; i < 6; i++) { x = K.W * (i + .5) / 6; w = Math.sin(K.time * .7 + i * 1.7) * 60; c.globalAlpha = .1; c.fillStyle = i % 2 ? '#fff' : th[0]; c.beginPath(); c.moveTo(x - 10, -10); c.lineTo(x + 10, -10); c.lineTo(x + 130 + w, K.H * .7); c.lineTo(x - 130 + w, K.H * .7); c.closePath(); c.fill(); } c.restore();
+    // painéis na parede do fundo
+    for (i = -2; i < 3; i++) { K.box(i * 5.2, 4.2, 11.8, 4.4, 1.5, .25, i % 2 ? '#f0443a' : th[0]); lab = K.label(i % 2 ? '★ ★ ★' : 'BOXE', '#ffffff', INK); K.pic(lab, [i * 5.2, 4.92, 11.62], lab.width / 96 * 1.25, 1.25, { x: [1, 0, 0], y: [0, -1, 0] }); }
+    stand3(K, 0, 5.6, 26, 1.3, 4, 0, -.9); K.crowd({ n: two ? 20 : 16, rows: 4, x0: two ? -11.5 : -9.5, x1: two ? 11.5 : 9.5, z0: 5.6, bz: 1.3, y: -.78, up: .75, jump: j, size: .95, seed: 2 });
+    for (i = -1; i < 2; i += 2) if (K.eye.x * i < sx - .8) { stand3(K, i * sx, .6, 8.4, 1.3, 3, i, -.9); K.crowd({ n: 7, rows: 3, x0: i * sx, x1: i * sx, z0: -3.2, z1: 4.6, bx: i * 1.3, y: -.78, up: .75, jump: j, size: .95, seed: 5 + i }); }
+    // treliça de luz por cima do fundo
+    truss3(K, [-9, 4.3, 4.6], [9, 4.3, 4.6], 18); for (i = -3; i < 4; i++) lamp3(K, i * 2.5, 4.25, 4.5, i * .8, 0, i % 2 ? '#ffe89a' : th[0]);
+    for (i = 0; i < S.fights.length; i++) ring3(K, S.fights[i].cx, two ? 2.75 : 3.3, two && i ? '#ff8a3d' : th[0], two && i ? '#c9602a' : th[1]);
+  }
+  function ring3(K, cx, hx, col, dark) {
+    var D = 2.15, i, j, X = [cx - hx, cx + hx], Z = [-D, D], cam = K.cam, y, s, mx, mz, k, x, z, n, inside, seg = [[X[0], -D, X[1], -D], [X[1], -D, X[1], D], [X[1], D, X[0], D], [X[0], D, X[0], -D]];
+    K.box(cx, -1.1, 0, hx * 2 + .7, 1.0, D * 2 + .7, dark, { top: '#e9e4d2' }); K.box(cx, -.16, 0, hx * 2 + .86, .15, D * 2 + .86, '#ffffff', { top: '#e9e4d2' });
+    n = Math.round(hx * 2); for (i = 0; i < n; i++) if (i % 2) K.box(cx - hx + (i + .5) * hx * 2 / n, -1.1, -D - .36, hx * 2 / n, .92, .06, col);
+    K.floor(X[0], -D, X[1], D, '#f6f1df', INK, .004); K.floor(cx - hx * .55, -D * .55, cx + hx * .55, D * .55, col, INK, .006); K.disc(cx, .01, 0, .8, '#f6f1df', INK); K.line([cx, .012, -D * .55], [cx, .012, D * .55], INK, .05);
+    for (i = 0; i < 4; i++) {
+      s = seg[i]; mx = (s[0] + s[2]) / 2; mz = (s[1] + s[3]) / 2; inside = (cam.x > X[0] && cam.x < X[1] && s[1] === s[3] && mz < 0) || (Math.abs(cam.x - cx) > 2.2 && s[0] === s[2] && (mx - cx) * (cam.x - cx) > 0) || (s[1] === s[3] && mz * (cam.z || -1) > 0 && Math.abs(cam.z) > 1);
+      if (inside || K.cs([s[0], 1, s[1]])[2] < 1.7 || K.cs([s[2], 1, s[3]])[2] < 1.7) continue;
+      for (j = 0; j < 3; j++) { y = .5 + j * .42; K.tube([s[0], y, s[1]], [s[2], y, s[3]], .034, ['#f0443a', '#ffffff', '#3db4f2'][j], { caps: false }); }
+      for (j = 1; j < 3; j++) { x = s[0] + (s[2] - s[0]) * j / 3; z = s[1] + (s[3] - s[1]) * j / 3; K.tube([x, .5, z], [x, 1.34, z], .02, '#ffffff', { caps: false }); }
+    }
+    for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) {
+      x = X[i]; z = Z[j]; if (K.cs([x, 1, z])[2] < 2.2) continue; k = (i + j) % 2 ? '#3db4f2' : '#f0443a'; K.cyl(x, -1.1, z, .1, 2.68, '#4a4a5c', '#ffffff'); K.ball(x, 1.62, z, .13, '#ffce1f');
+      K.rbox(x + (i ? -.17 : .17), .92, z + (j ? -.17 : .17), .3, 1.1, .2, (i ? 1 : -1) * (j ? 1 : -1) * .785, k); if (j) { K.cyl(x + (i ? -.6 : .6), -.02 - 1.08, z + .9, .22, 1.3, '#8a5a34', '#ffce1f'); }
+    }
+  }
+  function roof3(K, S) {
+    var i, j, a, b, hx = S.half, F, l, n = 22, near, rows, lit;
+    K.sky('#ff8a3d', '#ffd98a'); K.fog = '#ffc27a';
+    if (!BL) { BL = []; for (i = 0; i < n; i++) { a = i / n * 6.283; BL.push({ x: Math.cos(a) * (16 + i * 5 % 9), z: Math.sin(a) * (13 + i * 7 % 10), w: 3.4 + i * 3 % 3, h: 9 + i * 13 % 11, c: ['#5a49b8', '#3d3470', '#7a4a9c', '#443a80'][i % 4] }); } }
+    a = K.F; b = Math.sqrt(a[0] * a[0] + a[2] * a[2]) || 1; K.solid('ball', [K.eye.x + a[0] / b * 70, 7, K.eye.z + a[2] / b * 70], [8, 0, 0], [0, 8, 0], [0, 0, 1], '#ffce1f', { flat: true });
+    for (i = 0; i < 5; i++) K.cloud((i * 13 + K.time * .3) % 64 - 32, 5.5 + i % 3 * 1.6, 38 + i % 2 * 4, .8 + i % 2 * .25, '#fff0d8');
+    for (i = 0; i < n; i++) {
+      b = BL[i]; if (K.cs([b.x, 0, b.z])[2] < 4) continue; near = K.cam.z < b.z - b.w / 2; K.box(b.x, -14, b.z, b.w, b.h, b.w, b.c, { top: '#8f7fe0' }); K.box(b.x, b.h - 14, b.z, b.w + .25, .3, b.w + .25, '#8f7fe0');
+      for (j = 0; j < 9; j++) { lit = (j * 7 + b.h) % 4 > 1; if (near) K.box(b.x - b.w * .3 + (j % 3) * b.w * .3, b.h - 15.7 - Math.floor(j / 3) * 1.5, b.z - b.w / 2, .62, .9, .12, lit ? '#ffce1f' : '#2b2450'); }
+      if (i % 3 === 0) { K.cyl(b.x, b.h - 13, b.z, .7, 1.2, '#b5653f'); K.cone([b.x, b.h - 11.8, b.z], [b.x, b.h - 11.1, b.z], .85, '#7f4430'); for (j = -1; j < 2; j += 2) K.cyl(b.x + j * .45, b.h - 13.7, b.z, .06, .8, '#4a3020'); } else if (i % 3 === 1) { K.cyl(b.x + .6, b.h - 13.7, b.z, .05, 2, '#3a3a4c'); K.ball(b.x + .6, b.h - 11.6, b.z, .14, '#f0443a'); K.box(b.x - .5, b.h - 13.7, b.z, 1, .6, .9, '#c3cad4'); } else K.box(b.x, b.h - 13.7, b.z, 1.3, .9, 1.3, '#b5653f', { top: '#e4704f' });
+    }
+    for (i = 0; i < S.fights.length; i++) {
+      F = S.fights[i]; K.box(F.cx, -14, 0, hx * 2 - .1, 13.6, 3.2, '#e4704f');
+      for (j = 0; j < 5; j++) { a = F.cx - hx + .7 + j * (hx * 2 - 1.4) / 4; for (b = 0; b < 2; b++) { K.box(a, -1.95 - b * 1.4, -1.6, .56, .9, .12, '#ffffff'); K.box(a, -1.88 - b * 1.4, -1.66, .42, .76, .06, (j + b) % 2 ? '#3db4f2' : '#ffce1f'); K.box(a, -2.02 - b * 1.4, -1.68, .66, .1, .26, '#b34c30'); } }
+      K.box(F.cx, -.4, 0, hx * 2 + .2, .4, 3.7, '#f1f0ea', { top: i ? '#ff8a3d' : '#35d07f' });
+      for (j = -1; j < 2; j += 2) { a = F.cx + j * (hx - .22); K.floor(a - .32, -1.85, a + .32, 1.85, '#ffce1f', INK, .005); for (b = -1.6; b < 1.7; b += .75) K.poly([[a - .32, .01, b - .15], [a + .32, .01, b + .15], [a + .32, .01, b + .4], [a - .32, .01, b + .1]], INK); }
+      K.disc(F.cx, .01, 0, .75, '#f1f0ea', INK);
+      if (K.cam.z < 0) { K.box(F.cx - hx * .55, 0, 1.55, .8, .55, .45, '#c3cad4', { top: '#e9edf2' }); K.cyl(F.cx - hx * .55, .55, 1.55, .2, .08, '#3a3a4c'); K.cyl(F.cx + hx * .5, 0, 1.55, .09, .7, '#9a9ab4'); K.cone([F.cx + hx * .5, .68, 1.55], [F.cx + hx * .5, .95, 1.55], .22, '#c3cad4'); }
+    }
+  }
+  function gym3(K, S) {
+    var i, x, n = S.tr.length, lab, j;
+    K.sky('#ffb45e', '#ffd08f'); K.floor(-16, -12, 16, 5, '#d99a58'); for (i = -15; i < 16; i += 1.6) K.line([i, .01, -8], [i, .01, 5], 'rgba(90,45,10,.45)', .04);
+    K.box(0, 0, 5.3, 32, 8, .6, '#e4704f'); K.box(0, 0, 4.95, 32, 1.1, .12, '#b34c30'); K.box(0, 1.08, 4.9, 32, .12, .22, '#f6d9a8');
+    for (i = -1; i < 2; i += 2) K.box(i * (laneX(n, n - 1) + 5.2), 0, 1, .5, 8, 9, '#d9633f');
+    for (i = 0; i < 9; i++) { x = -10 + i * 2.5; K.box(x, 4.6, 4.95, 1.4, 1.5, .16, '#ffffff'); K.box(x, 4.72, 4.86, 1.14, 1.26, .06, '#a8e6ff'); K.box(x, 4.72, 4.82, .07, 1.26, .06, '#ffffff'); K.box(x, 4.46, 4.84, 1.6, .14, .4, '#f6d9a8'); }
+    K.tube([-16, 6.45, 2.6], [16, 6.45, 2.6], .09, '#4a4a5c');
+    for (i = 0; i <= n; i++) {
+      x = laneX(n, i - .5); j = Math.sin(K.time * 1.3 + i * 1.7) * .05; K.tube([x, 6.4, 2.6], [x + j, 3.35, 2.6], .035, '#77778f'); for (lab = -1; lab < 2; lab += 2) K.tube([x + j * .9, 3.45, 2.6], [x + j + lab * .26, 3.05, 2.6], .025, '#77778f');
+      K.rod([x + j, 3.05, 2.6], [x + j * 1.7, 1.15, 2.6], .36, '#f0443a', { top: '#c9352c' }); K.rod([x + j * 1.2, 2.62, 2.6], [x + j * 1.24, 2.5, 2.6], .375, '#ffffff'); K.rod([x + j * 1.5, 1.72, 2.6], [x + j * 1.54, 1.6, 2.6], .375, '#ffffff');
+    }
+    for (i = -1; i < 2; i += 2) { x = i * (laneX(n, n - 1) + 2.9); K.box(x, .42, 3.6, 2, .12, .6, '#f6d9a8'); K.box(x - .7, 0, 3.6, .14, .42, .5, '#8a5a34'); K.box(x + .7, 0, 3.6, .14, .42, .5, '#8a5a34'); K.ball(x - .4, .72, 3.6, .2, '#3db4f2'); K.ball(x + .05, .72, 3.6, .2, '#3db4f2'); K.tube([x - .5, .14, 2.3], [x + .5, .14, 2.3], .05, '#9a9ab4'); for (j = -1; j < 2; j += 2) { K.rod([x + j * .45, .2, 2.3], [x + j * .7, .2, 2.3], .2, '#3a3a4c'); } }
+  }
+  function panel3(K, X, Y, Z) {
+    K.box(X - .7, 0, Z + .1, .16, 1.7, .2, '#4a4a5c'); K.box(X + .7, 0, Z + .1, .16, 1.7, .2, '#4a4a5c'); K.box(X, 0, Z + .1, 2, .12, .8, '#4a4a5c');
+    K.box(X, Y - 1.25, Z, 2.62, 2.6, .28, '#f1f0ea'); K.box(X, Y - 1.1, Z - .1, 2.32, 2.3, .14, '#2b2b45'); for (var i = -1; i < 2; i += 2) { K.ball(X + i * 1.24, Y + 1.27, Z - .15, .06, '#ffce1f'); K.ball(X + i * 1.24, Y - 1.17, Z - .15, .06, '#ffce1f'); }
+  }
+  function disc3(K, x, y, z, r, d, col, line) {   // almofada redonda virada para a câmera
+    K.rod([x, y, z + d], [x, y, z], r, col, { top: col }); if (line) halo3(K, x, y, z - .005, r * .84, line, 3);
+  }
+  function halo3(K, x, y, z, r, col, px, ink) { var i, l = [], a; for (i = 0; i <= 32; i++) { a = i / 32 * 6.2832; l.push([x + Math.cos(a) * r, y + Math.sin(a) * r, z]); } if (ink) { K.ribbon(l, INK, 0, 0, 1, ink); for (i = 0; i < l.length; i++) l[i] = [l[i][0], l[i][1], z - .02]; } K.ribbon(l, col, 0, 0, 1, px); }
+  function glyph(K, t, x, y, z, h, col, line) { var g = K.label(t, col, line); K.pic(g, [x, y, z], h * g.width / 96, h, { x: [1, 0, 0], y: [0, -1, 0] }); }
+  function lane3(K, S, p, i, n) {
+    var c = K.ctx, X = laneX(n, i), Y = 2.75, Z = 1.35, A = AN['t' + p.id] || (AN['t' + p.id] = { p: 0 }), col = K.color(p.id), j, note, sp, r, k, R = .37, e, x, y, z = Z - .18, glow, ga = c.globalAlpha, yy = Y + p.an * .05, pts, q;
+    panel3(K, X, Y, Z);
+    for (j in SPOT) if (j !== 'd' && j !== 'g') { sp = SPOT[j]; K.rod([X + sp[0], yy + sp[1] - .1, z + .04], [X + sp[0], yy + sp[1] - .1, z - .01], R * 1.04, '#3b3b5e', { ink: false }); halo3(K, X + sp[0], yy + sp[1] - .1, z - .015, R, 'rgba(255,255,255,.45)', 4); }
+    for (j = S.notes.length - 1; j >= 0; j--) {
+      note = S.notes[j]; if (p.done.indexOf(note.id) >= 0) continue; e = note.e + .09; if (e > 1.25) continue; sp = SPOT[note.k]; x = X + sp[0]; y = yy + sp[1] - .1; r = R; k = clamp(1.25 - e, 0, 1); glow = e < .22; c.globalAlpha = clamp(k * 2.2, 0, 1); z = Z - .24;
+      if (note.k === 'd') { r *= 1.05 + (1 - clamp(e, 0, 1.2) / 1.2) * .9; disc3(K, x, y, z, r * .8, .07, '#ff8a3d'); glyph(K, '◀ ▶', x, y + .02, z - .02, r * .75, '#ffffff', INK); glyph(K, 'INCLINE', x, y - r * .5, z - .02, r * .38, '#ffffff', INK); }
+      else if (note.k === 'g') { pts = function (d) { return [[x - r, y + r, d], [x + r, y + r, d], [x + r, y - r * .1, d], [x + r * .82, y - r * .62, d], [x + r * .5, y - r * 1.02, d], [x, y - r * 1.3, d], [x - r * .5, y - r * 1.02, d], [x - r * .82, y - r * .62, d], [x - r, y - r * .1, d]]; }; K.poly(pts(z + .07), INK, INK, 8); K.poly(pts(z), glow ? '#ffffff' : '#3db4f2', INK, 5); glyph(K, 'SEGURE', x, y + r * .1, z - .02, r * .5, glow ? INK : '#ffffff', glow ? '#ffffff' : INK); }
+      else { disc3(K, x, y, z, r, .08, glow ? '#ffffff' : note.k === 'j' ? '#ffce1f' : note.k === 'u' ? '#35d07f' : '#ff7ac0'); glyph(K, note.k === 'j' ? '●' : note.k === 'l' ? '◀' : note.k === 'r' ? '▶' : '▲', x, y, z - .02, r * 1.3, INK); }
+      if (e > 0 && note.k !== 'd') halo3(K, x, y, z - .03, r * (1 + e * 1.5), '#ffffff', 6, 12);
+      c.globalAlpha = ga;
+    }
+    A.last = A.last || 'j'; K.shade(X, -.35, .55, .28); boxer3(K, { id: p.id, rv: -1, x: X, y: 0, z: -.35, dx: 0, dz: 1, size: .98, skin: '#e0a878', col: col, shirt: '#ffffff', gl: col, gr: .22, e: p.an > 0 ? 3 - p.an * 1.0 : 0, k: p.k, h: p.h, g: p.gS, dS: p.dS, an: A, bob: Math.sin(K.time * 6 + i) * .03, time: K.time, reach: 1.3, crouch: .1 + p.gS * .2 + Math.abs(p.dS) * .3 });
+  }
+  function combo(K, p, i, n) { var q; if (p.c > 2) { q = K.p(laneX(n, i), .02, -.9); K.tag('x' + Math.min(4, 1 + Math.floor(p.c / 10)) + '  ·  ' + p.c + ' seguidos', q.x, K.H * .955, 24, p.c > 9 ? '#ffce1f' : '#fff'); } }
+
   // ---------- lutadores ----------
   function fighterDraw(K, S, f) {
     var A = AN[f.id] || (AN[f.id] = { th: 0, y: 0, t: 0 }), F = fightOf(S, f.id), v = f.rv >= 0 ? RV[f.rv] : null, hang = f.s === 4 && F && F.hang, giant = S.lv === 'rua', down = (f.s === 4 && !hang) || f.s === 5, target, o, head, y, bob = Math.sin(K.time * 5 + f.id * 2) * .035, x = f.x, out;
@@ -170,11 +355,11 @@
     o = { id: f.id, rv: f.rv, x: x, y: y, z: 0, dx: hang || f.s === 7 ? -out : f.d, dz: 0, size: 1.08 * (v ? v.h : 1), wide: v ? v.w : 1, skin: v ? v.skin : '#e0a878', col: v ? v.col : K.color(f.id), shirt: v ? null : '#fff', gl: v ? v.gl : K.color(f.id), gr: giant ? .34 : v && f.rv === 1 ? .25 : .2, e: f.e, k: f.k, h: f.h, g: f.g, dS: f.dS, te: f.te, st: f.s, yw: f.yw, th: A.th, an: A, bob: bob, time: K.time, tired: f.sta < 24, win: f.s === 6, hang: hang || f.s === 7, reach: 1.24, crouch: .15 + f.g * .25 + Math.abs(f.dS) * .35, lean: f.e > 1 ? .16 * (f.e < 2 ? f.e - 1 : 3 - f.e) : f.e > 0 ? -.12 * f.e : 0 };
     if (f.inv && Math.sin(K.time * 40) > 0) o.alpha = .45;
     if (f.s !== 7 && !hang) K.shade(x - (down ? f.d * .8 : 0), 0, down ? .7 : .48, .3);
-    head = boxer(K, o); A.head = head; if (f.s === 7) return;
+    head = (K.three ? boxer3 : boxer)(K, o); A.head = head; if (f.s === 7) return;
     if (f.s === 3 || down) stars(K, head);
-    if (f.te && S.cam < 0) K.text('!', K.p(head[0], head[1] + .5, 0).x, K.p(head[0], head[1] + .5, 0).y, 54, '#f0443a', 'center', '#fff');
+    if (f.te && S.cam < 0 && !K.three) K.text('!', K.p(head[0], head[1] + .5, 0).x, K.p(head[0], head[1] + .5, 0).y, 54, '#f0443a', 'center', '#fff');
   }
-  function stars(K, h) { var i, a, q; for (i = 0; i < 3; i++) { a = K.time * 5 + i * 2.1; q = K.p(h[0] + Math.cos(a) * .4, h[1] + .42 + Math.sin(a * 2) * .04, h[2] + Math.sin(a) * .4); K.text('★', q.x, q.y, .17 * q.s, '#ffce1f', 'center', INK); } }
+  function stars(K, h) { var i, a, q; for (i = 0; i < 3; i++) { a = K.time * 5 + i * 2.1; if (K.three) { star3(K, [h[0] + Math.cos(a) * .42, h[1] + .44 + Math.sin(a * 2) * .04, h[2] + Math.sin(a) * .42], .13, '#ffce1f', Math.sin(K.time * 3 + i) * .7); continue; } q = K.p(h[0] + Math.cos(a) * .4, h[1] + .42 + Math.sin(a * 2) * .04, h[2] + Math.sin(a) * .4); K.text('★', q.x, q.y, .17 * q.s, '#ffce1f', 'center', INK); } }
 
   // ---------- treino ----------
   var SPOT = { j: [0, 0], l: [-.74, 0], r: [.74, 0], u: [0, .72], d: [0, -.05], g: [0, -.05] };
@@ -252,14 +437,17 @@
     },
     draw: function (K, S) {
       var i, wild = false;
+      if (K.three && S.tr) { gym3(K, S); for (i = 0; i < S.tr.length; i++) lane3(K, S, S.tr[i], i, S.tr.length); return; }
       if (S.tr) { gym(K, S); for (i = 0; i < S.tr.length; i++) lane(K, S, S.tr[i], i, S.tr.length); return; }
       for (i = 0; i < S.fights.length; i++) if (S.fights[i].ph === 'end' || S.fights[i].ph === 'down') wild = true;
-      if (S.lv === 'rua') roof(K, S); else arena(K, S, wild);
+      if (S.lv === 'rua') (K.three ? roof3 : roof)(K, S); else (K.three ? arena3 : arena)(K, S, wild);
       for (i = 0; i < S.fs.length; i++) (function (f) { K.put(f.x, 1, 0, function () { fighterDraw(K, S, f); }); })(S.fs[i]);
     },
     over: function (K, S) {
       var i, F, q, f, c = K.ctx, t, col, y;
-      if (S.tr) return; bars(K, S); says(K, S);
+      if (S.tr) { if (K.three) for (i = 0; i < S.tr.length; i++) combo(K, S.tr[i], i, S.tr.length); return; }
+      bars(K, S); says(K, S);
+      if (K.three && S.cam < 0) for (i = 0; i < S.fs.length; i++) { f = S.fs[i]; t = AN[f.id] && AN[f.id].head; if (f.te && t) { q = K.p(t[0], t[1] + .5, t[2]); K.text('!', q.x, q.y, 54, '#f0443a', 'center', '#fff'); } }
       for (i = 0; i < S.fights.length; i++) {
         F = S.fights[i]; q = K.p(F.cx, 1.9, 0); f = F.dn >= 0 ? find(S, F.dn) : null;
         if (F.ph === 'down' && f) {

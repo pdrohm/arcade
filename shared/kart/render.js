@@ -63,7 +63,7 @@
   Particles.prototype.burst = function (x, y, z, n, o) { for (var i = 0; i < n; i++) { var a = Math.random() * TAU, sp = (o.speed || 6) * (.4 + Math.random() * .6); this.emit(x, y, z, { life: o.life, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: (o.up || 4) * (.5 + Math.random()), g: o.g, size: (o.size || .5) * (.7 + Math.random() * .6), grow: o.grow, col: o.cols ? o.cols[i % o.cols.length] : o.col, star: o.star }); } };
   Particles.prototype.update = function (dt) { for (var i = 0; i < this.items.length; i++) { var p = this.items[i]; if (p.life <= 0) continue; p.life -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; } };
   // ---- o renderizador ---------------------------------------------------------------------------------
-  function Renderer(canvas) {
+  function Renderer(canvas) { this.slow3 = 0; this.world3 = null;
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.buffer = new SnapshotBuffer(); this.cams = {}; this.alive = true;
     this.time = 0; this.last = performance.now(); this.res = BASE_RES; this.cost = 0; this.frames = 0; this.g = null; this.mode = null; this.matchId = null;
     this.particles = new Particles(160); this.seen = {}; this.seenCount = 0; this.kartSprites = {}; this.prev = {}; this.flash = {}; this.attract = 0;
@@ -74,7 +74,7 @@
     this.compare = function (a, b) { return self.items[b].z - self.items[a].z; };
     this.compareGround = function (a, b) { return self.ground[b].zc - self.ground[a].zc; };
   }
-  Renderer.prototype.dispose = function () { this.alive = false; cancelAnimationFrame(this.raf); };
+  Renderer.prototype.dispose = function () { this.alive = false; cancelAnimationFrame(this.raf); if (this.world3) this.world3.dispose(); };
   Renderer.prototype.update = function (g) { if (!g) return; if (g.matchId !== this.matchId || g.mode !== this.mode || (g.track || null) !== this.track) this.build(g); this.g = g; if (g.world) this.buffer.push(g.world); };
   // ---- montagem do mundo (uma vez por partida): polígonos de chão, cenário e listas fixas -------------
   Renderer.prototype.poly = function (pts, color, alt) {
@@ -95,7 +95,7 @@
     var ground = this.ground, walls = this.walls, props = this.props, self = this;
     function box(x, y, z, w, h, d, top, side) {   // caixa: tampa (chão) + quatro lados (verticais, escolhidos por quadro)
       var hw = w / 2, hd = d / 2;
-      ground.push(self.poly([x - hw, y + h, z - hd, x + hw, y + h, z - hd, x + hw, y + h, z + hd, x - hw, y + h, z + hd], top));
+      var lid = self.poly([x - hw, y + h, z - hd, x + hw, y + h, z - hd, x + hw, y + h, z + hd, x - hw, y + h, z + hd], top); lid.solid = true; ground.push(lid);   // solid: o 3D desenha o bloco inteiro
       walls.push({ p: self.poly([x - hw, y, z - hd, x + hw, y, z - hd, x + hw, y + h, z - hd, x - hw, y + h, z - hd], side), nx: 0, nz: -1 });
       walls.push({ p: self.poly([x + hw, y, z + hd, x - hw, y, z + hd, x - hw, y + h, z + hd, x + hw, y + h, z + hd], side), nx: 0, nz: 1 });
       walls.push({ p: self.poly([x - hw, y, z + hd, x - hw, y, z - hd, x - hw, y + h, z - hd, x - hw, y + h, z + hd], side), nx: -1, nz: 0 });
@@ -148,8 +148,8 @@
     for (i = 0; i < map.ramps.length; i++) {
       var rp = map.ramps[i], s = Math.sin(rp.heading), c = Math.cos(rp.heading), hw = rp.width / 2, hl = rp.length / 2;
       var rpt = function (sx, al, hh) { return { x: rp.x + sx * c + al * s, y: rp.y + hh, z: rp.z - sx * s + al * c }; };
-      ground.push(this.quad(rpt(-hw, -hl, 0), rpt(hw, -hl, 0), rpt(hw, hl, rp.height), rpt(-hw, hl, rp.height), '#d9a066'));
-      ground.push(this.quad(rpt(-hw * .5, -hl * .9, .03), rpt(hw * .5, -hl * .9, .03), rpt(hw * .5, hl * .9, rp.height + .03), rpt(-hw * .5, hl * .9, rp.height + .03), '#4fc3f7'));
+      ground.push(this.quad(rpt(-hw, -hl, 0), rpt(hw, -hl, 0), rpt(hw, hl, rp.height), rpt(-hw, hl, rp.height), '#d9a066')); ground[ground.length - 1].solid = true;
+      ground.push(this.quad(rpt(-hw * .5, -hl * .9, .03), rpt(hw * .5, -hl * .9, .03), rpt(hw * .5, hl * .9, rp.height + .03), rpt(-hw * .5, hl * .9, rp.height + .03), '#4fc3f7')); ground[ground.length - 1].solid = true;
       walls.push({ p: this.quad(rpt(-hw, hl, 0), rpt(hw, hl, 0), rpt(hw, hl, rp.height), rpt(-hw, hl, rp.height), '#b97d48'), nx: s, nz: c });
       walls.push({ p: this.quad(rpt(-hw, -hl, 0), rpt(-hw, hl, 0), rpt(-hw, hl, rp.height), rpt(-hw, -hl, .01), '#b97d48'), nx: -c, nz: s });
       walls.push({ p: this.quad(rpt(hw, -hl, 0), rpt(hw, hl, 0), rpt(hw, hl, rp.height), rpt(hw, -hl, .01), '#b97d48'), nx: c, nz: -s });
@@ -160,7 +160,14 @@
     this.groundOrder = []; for (i = 0; i < ground.length; i++) this.groundOrder.push(i);
     this.items = []; this.order = []; for (i = 0; i < 400; i++) { this.items.push({ z: 0, kind: 0, spr: null, f: 0, x: 0, y: 0, tilt: 0, scale: 1, col: '#fff', poly: null, size: 0, star: false }); this.order.push(i); }
     this.kartSprites = {};
+    if (this.world3) try { this.world3.build(this); } catch (e3) { this.drop3(e3); }
   }
+  // v2 em 3D (render3d.js): liga quando a máquina aguenta; qualquer problema volta para o desenho 2D.
+  Renderer.prototype.start3 = function () {
+    if (this.tried3 || !window.KartRender3D) return; this.tried3 = true; if (!window.KartRender3D.ok()) return;
+    try { this.world3 = new window.KartRender3D.World(this); this.base = this.res = 1920; if (this.ground) this.world3.build(this); } catch (e) { this.drop3(e); }
+  };
+  Renderer.prototype.drop3 = function (why) { if (window.console) console.warn('kart: 3D desligado', why); var w = this.world3; this.world3 = null; this.base = this.res = BASE_RES; try { if (w) w.dispose(); window.Ink3D.off(); } catch (e) { /* já era */ } };
   Renderer.prototype.fogged = function (color, band) {
     var list = this.fog[color];
     if (!list) { list = this.fog[color] = []; for (var i = 0; i < 6; i++) list.push(SP.mix(color, this.theme.horizon, i * .13)); }
@@ -173,7 +180,7 @@
   };
   // ---- um quadro --------------------------------------------------------------------------------------
   Renderer.prototype.animate = function (now) {
-    if (!this.alive) return; this.raf = requestAnimationFrame(this.loop);
+    if (!this.alive) return; this.raf = requestAnimationFrame(this.loop); this.start3();
     var dt = Math.min(.05, (now - this.last) / 1000); this.last = now; this.time += dt;
     var g = this.g; if (!g || !this.ground) return;
     var cw = this.canvas.clientWidth, ch = this.canvas.clientHeight; if (!cw || !ch) return;
@@ -193,9 +200,12 @@
       if (n === 3) views.push({ id: 'map', map: true, x: .5, y: .5, w: .5, h: .5 });
     } else views.push({ id: 'attract', attract: true, x: 0, y: 0, w: 1, h: 1 });
     this.viewCount = views.length; this.shown = karts;
+    if (this.world3 && this.world3.lost()) this.drop3('contexto perdido');
+    if (this.world3) this.world3.begin(res, h, karts, this.time);
     for (i = 0; i < views.length; i++) {
       var v = views[i], vx = Math.floor(v.x * res), vy = Math.floor(v.y * h), vw = Math.ceil(v.w * res), vh = Math.ceil(v.h * h);
       ctx.save(); ctx.beginPath(); ctx.rect(vx, vy, vw, vh); ctx.clip(); ctx.translate(vx, vy);
+      v.px = vx; v.py = vy;
       if (v.map) this.drawMap(vw, vh, karts, g);
       else this.drawView(v, vw, vh, karts, snap, g, dt);
       ctx.restore();
@@ -204,7 +214,7 @@
     if (g.phase === 'countdown') this.drawCountdown(res, h, g);
     // Custo: se a TV não acompanha, a resolução interna cai (960 → 800 → 640) e volta quando sobra fôlego.
     this.cost += dt; this.frames++;
-    if (this.frames >= 120) { var avg = this.cost / this.frames; if (avg > .034 && this.res > 640) this.res -= 160; else if (avg < .014 && this.res < BASE_RES) this.res += 160; this.frames = 0; this.cost = 0; }
+    if (this.frames >= 120) { var avg = this.cost / this.frames; if (this.world3) { if (avg > .027 && ++this.slow3 > 1) { this.slow3 = 0; if (this.res > 1280) this.res = 1280; else if (this.res > 960) this.res = 960; else if (avg > .034) this.drop3('devagar'); } else if (avg <= .027) this.slow3 = 0; } else if (avg > .034 && this.res > 640) this.res -= 160; else if (avg < .014 && this.res < BASE_RES) this.res += 160; this.frames = 0; this.cost = 0; }
   };
   // Efeitos: faíscas de derrapagem, poeira, rastro de turbo e os eventos que o servidor manda (uma vez cada).
   Renderer.prototype.emitFrame = function (snap, karts, g, dt) {
@@ -263,9 +273,18 @@
     var pw = this.panorama.width, ph = this.panorama.height, scale = vw / 960, pwS = pw * scale * 1.5;
     var mx = -((cam.h / TAU) * pwS) % pwS; if (mx > 0) mx -= pwS;
     var cy0 = hy - ph * scale * .95 - 40 * scale, cxo = -((cam.h / TAU) * pwS * .6 + this.time * 6 * scale) % pwS; if (cxo > 0) cxo -= pwS;
+    if (this.world3) this.world3.sky(vw, vh, hy, cam.h); else {
     ctx.drawImage(this.cloudLayer, cxo, cy0, pwS, this.cloudLayer.height * scale); ctx.drawImage(this.cloudLayer, cxo + pwS, cy0, pwS, this.cloudLayer.height * scale);
     ctx.drawImage(this.panorama, mx, hy - ph * scale * .85, pwS, ph * scale); ctx.drawImage(this.panorama, mx + pwS, hy - ph * scale * .85, pwS, ph * scale);
+    }
     ctx.fillStyle = theme.far[0]; ctx.fillRect(0, hy, vw, vh - hy);
+    if (this.world3) this.world3.view(v, v.px, v.py, vw, vh, cam, f, cx, hy, karts, snap); else this.view2(v, vw, vh, karts, snap, cam, f, cx, hy);
+    if (v.target && v.target.k.boost > 0) this.speedLines(vw, vh, cx, hy);
+    if (v.target && g.phase !== 'results') this.hud(v, vw, vh, snap, g);   // no pódio, o painel só atrapalha
+  };
+  // ---- o mundo em 2D: chão em polígonos e sprites por profundidade (TV velha ou sem WebGL) ------------------
+  Renderer.prototype.view2 = function (v, vw, vh, karts, snap, cam, f, cx, hy) {
+    var ctx = this.ctx, i, sinH = Math.sin(cam.h), cosH = Math.cos(cam.h), camX = cam.x, camY = cam.y, camZ = cam.z;
     // chão: polígonos visíveis, do mais longe para o mais perto
     var ground = this.ground, order = this.groundOrder, count = 0, limitX = (vw / 2) / f * 1.3;
     for (i = 0; i < ground.length; i++) {
@@ -320,8 +339,6 @@
       else if (it.kind === 4) { ctx.fillStyle = it.col; if (it.f === 1) { SP.ellipse(ctx, px, py, it.size * sc, it.size * sc * .35); ctx.fill(); } else { SP.ellipse(ctx, px, py, it.size * sc, it.size * sc); ctx.fill(); } }
       else if (it.kind === 5) { var s5 = Math.max(4, it.size * sc * 2.2); ctx.globalAlpha = Math.min(1, it.f * 2); ctx.drawImage(this.star, px - s5 / 2, py - s5 / 2, s5, s5); ctx.globalAlpha = 1; }
     }
-    if (v.target && v.target.k.boost > 0) this.speedLines(vw, vh, cx, hy);
-    if (v.target && g.phase !== 'results') this.hud(v, vw, vh, snap, g);   // no pódio, o painel só atrapalha
   };
   Renderer.prototype.sortRange = function (arr, n, cmp) {
     // ordenação por inserção nos índices ativos: listas curtas e quase ordenadas de um quadro para o outro

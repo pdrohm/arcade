@@ -93,14 +93,192 @@
     shape(c, [q.x, q.y - s * 2.3, q.x + dir * s * 1.15, q.y - s * (2.1 + w), q.x + dir * s * 1.15, q.y - s * (1.3 + w), q.x, q.y - s * 1.35], col, lw);
   }
 
+  // ---------- 3D (K.three): pista em pedaços prontos, montanhas e árvores de verdade ----------
+  var SEG = 30, g3 = null;
+  function kit3(K, C) {   // guarda os modelos prontos; tudo de novo se trocar a tela WebGL, só a pista se trocar a descida
+    if (!g3 || g3.scr !== K.screen3) g3 = { scr: K.screen3, n: null, segs: {}, solo: {}, mts: {}, grove: [0, 1, 2].map(function (i) { return grove(K, i); }), star: star3(K), man: man3(K), end: end3(K) };
+    if (g3.n !== C.n + C.lv) {
+      for (var k in g3.segs) { g3.segs[k].free(); g3.solo[k].free(); } g3.segs = {}; g3.solo = {}; g3.n = C.n + C.lv;
+      g3.gates = C.obs.filter(function (o) { return o[0] === 'g'; });
+    }
+    return g3;
+  }
+  function ball3(b, x, y, z, r, col, o, ry) { b.solid('mid', [x, y, z], [r, 0, 0], [0, ry || r, 0], [0, 0, r], col, o); }
+  function box3(b, x, y, z, w, h, d, col, o) { b.solid('box', [x, y, z], [w, 0, 0], [0, h, 0], [0, 0, d], col, o); }
+  function pine3(b, x, y, z, s, col) {
+    b.solid('tube', [x, y + 0.25 * s, z], [0.15 * s, 0, 0], [0, 0.7 * s, 0], [0, 0, 0.15 * s], '#6e4528');
+    for (var i = 0; i < 3; i++) {
+      var r = (1.05 - i * 0.26) * s, h = 1.4 * s, yy = y + (1.2 + i * 0.75) * s; b.solid('cone', [x, yy, z], [r, 0, 0], [0, h, 0], [0, 0, r], col, { edge: false });
+      b.solid('cone', [x, yy + h * 0.31, z], [r * 0.45, 0, 0], [0, h * 0.42, 0], [0, 0, r * 0.45], '#ffffff', { edge: false, ink: false });
+    }
+  }
+  function bank(d) { return d < 14 ? 0 : d < 28 ? (d - 14) * 0.12 : 1.68 + (d - 28) * 0.2; }   // altura da neve fora da pista
+  function grove(K, v) {   // 30 m de floresta dos dois lados; a mesma peça serve em qualquer pedaço
+    var b = K.batch(), i, j, d, h, z; for (i = 0; i < 4; i++) for (j = -1; j < 2; j += 2) { h = hash(i * 3 + j + v * 17); z = (i + 0.2 + h * 0.6) * 7.5; d = 13 + h * 7; pine3(b, j * d, bank(d) - 0.1, z, (4.8 + hash(i + j * 9 + v) * 2.8) / 3.4, hash(i * 7 + j + v) < 0.5 ? '#2f8f5b' : '#1f6f6b'); d = 27 + hash(i * 5 + j + v * 3) * 24; pine3(b, j * d, bank(d) - 0.1, (z + 11) % 30, (6 + h * 4) / 3.4, h < 0.5 ? '#1f6f6b' : '#2f8f5b'); }
+    return b.done();
+  }
+  function star3(K) { var b = K.batch(), i, t = 0.13; function q(r, a, z) { return [Math.sin(a) * r, Math.cos(a) * r, z]; } for (i = 0; i < 5; i++) { var a = i * Math.PI * 0.4, e = Math.PI / 5, f = function (z) { return [[0, 0, z * 1.5], q(0.3, a - e, z), q(0.66, a, z * 0.5), q(0.3, a + e, z)]; }; b.hexa(f(-t).concat(f(t)), '#ffce1f', { edge: false }); } return b.done(); }
+  function man3(K) {
+    var b = K.batch(), i, no = { ink: false }; ball3(b, 0, 0.44, 0, 0.5, '#ffffff'); ball3(b, 0, 1.12, 0, 0.36, '#ffffff');
+    b.solid('cyl', [0, 0.84, 0], [0.34, 0, 0], [0, 0.14, 0], [0, 0, 0.34], '#f0443a'); box3(b, 0.2, 0.66, -0.36, 0.14, 0.34, 0.08, '#f0443a');
+    b.solid('cone', [0, 1.1, -0.5], [0.07, 0, 0], [0, 0, -0.34], [0, 0.07, 0], '#ff8a3d', { edge: false });
+    for (i = -1; i < 2; i += 2) { ball3(b, i * 0.13, 1.22, -0.33, 0.045, INK, no); b.solid('tube', [i * 0.62, 0.98, 0], [0.03, -0.03 * i, 0], [0.36 * i, 0.3, 0], [0, 0, 0.035], '#6e4528'); }
+    ball3(b, 0, 0.6, -0.49, 0.05, INK, no); ball3(b, 0, 0.38, -0.5, 0.05, INK, no);
+    b.solid('cyl', [0, 1.42, 0], [0.34, 0, 0], [0, 0.06, 0], [0, 0, 0.34], '#2b2b36'); b.solid('cyl', [0, 1.62, 0], [0.22, 0, 0], [0, 0.38, 0], [0, 0, 0.22], '#2b2b36'); b.solid('cyl', [0, 1.49, 0], [0.235, 0, 0], [0, 0.09, 0], [0, 0, 0.235], '#3db4f2', no);
+    return b.done();
+  }
+  function end3(K) {   // chegada: pórtico e torcida atrás da cerca
+    var b = K.batch(), i, j, x, z, k = 18.8 / 24, h, C3 = ['#f0443a', '#3db4f2', '#ffce1f', '#35d07f', '#ff7ac0'];
+    for (i = -1; i < 2; i += 2) { box3(b, i * 9.5, 2.3, 0, 0.62, 4.6, 0.62, '#f0443a'); box3(b, i * 9.5, 0.2, 0, 1.3, 0.5, 1.3, '#2b2b36'); b.solid('cone', [i * 9.5, 5.1, 0], [0.45, 0, 0], [0, 1, 0], [0, 0, 0.45], '#ffce1f', { edge: false }); }
+    box3(b, 0, 3.9, 0, 19, 1.56, 0.5, '#ffffff'); for (i = 0; i < 24; i++) for (j = 0; j < 2; j++) if ((i + j) % 2 && (i < 7 || i > 16)) b.face([[-9.4 + i * k, 3.9 - 0.75 + j * 0.75, -0.27], [-9.4 + (i + 1) * k, 3.9 - 0.75 + j * 0.75, -0.27], [-9.4 + (i + 1) * k, 3.9 + j * 0.75, -0.27], [-9.4 + i * k, 3.9 + j * 0.75, -0.27]], INK, { layer: 2 });
+    for (i = 0; i < 20; i++) for (j = -1; j < 2; j += 2) {
+      h = hash(i + j * 31); x = j * (11.6 + (i % 2) * 1.1 + h * 0.3); z = -9 + i * 0.95; ball3(b, x, 0.75, z, 0.36, C3[Math.floor(h * 50) % 5], { edge: false }, 0.62); ball3(b, x, 1.62, z, 0.27, '#ffd9b0', { edge: false }); ball3(b, x, 1.78, z + 0.05, 0.28, C3[Math.floor(h * 90) % 5], { edge: false }, 0.18);
+      if (h < 0.6) b.solid('tube', [x - j * 0.3, 1.6, z], [0.08, 0, 0], [-j * 0.25, 0.7, 0], [0, 0, 0.08], C3[Math.floor(h * 50) % 5]);
+    }
+    for (j = -1; j < 2; j += 2) { box3(b, j * 10.7, 0.62, 0.3, 0.12, 0.75, 20, '#3db4f2'); for (i = 0; i < 5; i++) box3(b, j * 10.7, 0.5, -9.5 + i * 4.9, 0.18, 1.2, 0.18, '#ffffff'); }
+    return b.done();
+  }
+  function mounts(K, lv) {   // montanhas em volta, longe; andam junto com a câmera
+    if (g3.mts[lv]) return g3.mts[lv]; var L = LOOK[lv] || LOOK.slalom, b = K.batch(), i, r, n = 17;
+    b.face([[-700, 0, -60], [700, 0, -60], [700, 0, 700], [-700, 0, 700]], L.snow);
+    function peak(x, z, w, h, yaw, col, s) {
+      var c = Math.cos(yaw), d = Math.sin(yaw), tx = x + (hash(s) - 0.5) * w * 0.4, tz = z; function P(i, k, f) { var a = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i], m = (1 - f) * w * k; return [x + (tx - x) * f + (a[0] * c - a[1] * d) * m, h * f, z + (tz - z) * f + (a[0] * d + a[1] * c) * m]; }
+      b.hexa([P(0, 1, 0), P(1, 1, 0), P(2, 1, 0), P(3, 1, 0), P(0, 1, 0.99), P(1, 1, 0.99), P(2, 1, 0.99), P(3, 1, 0.99)], col, { edge: false });
+      b.hexa([P(0, 1.06, 0.52 + hash(s + 1) * 0.16), P(1, 1.06, 0.6 + hash(s + 2) * 0.14), P(2, 1.06, 0.6), P(3, 1.06, 0.56 + hash(s + 3) * 0.14), P(0, 1.5, 0.993), P(1, 1.5, 0.993), P(2, 1.5, 0.993), P(3, 1.5, 0.993)], '#ffffff', { edge: false });
+    }
+    for (r = 0; r < 2; r++) for (i = 0; i < n; i++) { var a = (i + (r ? 0.5 : 0) - n / 2) * 0.2 + hash(i + r * 9) * 0.06, D = r ? 330 : 460, h = (r ? 52 : 108) * (0.72 + hash(i * 3 + r) * 0.6); peak(Math.sin(a) * D, Math.cos(a) * D, h * (r ? 0.95 : 0.8), h, 0.5 + hash(i + r * 5) * 0.6, r ? L.near : L.far, i + r * 40); }
+    for (i = 0; i < 26; i++) { a = (i - 13) * 0.13; D = 235 + hash(i) * 30; b.solid('dome', [Math.sin(a) * D, -3, Math.cos(a) * D], [34, 0, 0], [0, 12 + hash(i + 3) * 9, 0], [0, 0, 34], i % 2 ? L.snow : L.run2, { edge: false }); }
+    for (i = 0; i < 70; i++) { a = (i - 35) * 0.045; D = 205 + hash(i + 5) * 12; h = 9 + hash(i + 7) * 7; b.solid('cone', [Math.sin(a) * D, h / 2 - 1, Math.cos(a) * D], [h * 0.3, 0, 0], [0, h, 0], [0, 0, h * 0.3], i % 3 ? '#3f7f6d' : '#2f6f68', { edge: false }); }
+    return (g3.mts[lv] = b.done());
+  }
+  function seg3(K, C, n) {   // um pedaço da descida: neve, pista, bordas, linha ideal, gelo; e os obstáculos parados
+    if (g3.segs[n]) return; var b = K.batch(), q = K.batch(), a = C.a, L = LOOK[C.lv] || LOOK.slalom, z, i, j, k, o, X, Y, s0 = n * SEG, s1 = s0 + SEG, D = [W, 14, 28, 95], A, B, no = { ink: false };
+    function P(d, zz, up) { return [cx(a, zz) + d, hy(a, zz) + bank(Math.abs(d)) + (up || 0), zz]; }
+    for (z = s0; z < s1; z += 6) {
+      k = ((Math.round(z / 6) % 2) + 2) % 2; b.face([P(-W, z), P(W, z), P(W, z + 6), P(-W, z + 6)], k ? L.run : L.run2);
+      for (j = -1; j < 2; j += 2) {
+        for (i = 0; i < 3; i++) b.face([P(j * D[i], z), P(j * D[i + 1], z), P(j * D[i + 1], z + 6), P(j * D[i], z + 6)], i === 1 ? L.run2 : L.snow);
+        A = P(j * W, z); B = P(j * W, z + 6); q.hexa([[A[0] - 0.17, A[1] - 0.1, z], [A[0] + 0.17, A[1] - 0.1, z], [B[0] + 0.17, B[1] - 0.1, z + 6], [B[0] - 0.17, B[1] - 0.1, z + 6], [A[0] - 0.17, A[1] + 0.2, z], [A[0] + 0.17, A[1] + 0.2, z], [B[0] + 0.17, B[1] + 0.2, z + 6], [B[0] - 0.17, B[1] + 0.2, z + 6]], k ? '#f0443a' : '#ffffff', { inkK: 0.7 });
+      }
+    }
+    var g = g3.gates, p = ['g', 0, 0], l; function lx(A, B, zz) { var t = Math.min(1, (zz - A[2]) / (B[2] - A[2])); return A[1] + (B[1] - A[1]) * t * t * (3 - 2 * t); }
+    for (i = 0; i < g.length; i++) { o = g[i]; for (z = Math.ceil(Math.max(p[2], s0) / 4) * 4; z < o[2] && z < s1; z += 4) { k = lx(p, o, z); l = lx(p, o, z + 2.2); b.face([P(k - 0.2, z), P(k + 0.2, z), P(l + 0.2, z + 2.2), P(l - 0.2, z + 2.2)], '#6fb6ee', { layer: 2, up: 0.02 }); } p = o; }
+    for (i = 0; i < C.obs.length; i++) {
+      o = C.obs[i]; if (o[2] < s0 || o[2] >= s1) continue; z = o[2]; X = cx(a, z) + o[1]; Y = hy(a, z);
+      if (o[0] === 'i') {
+        var ring = function (m, dz) { var r = [], u; for (u = 0; u < 12; u++) r.push([X + Math.cos(u * 0.5236) * 3.4 * m * (u % 3 ? 1 : 0.86), hy(a, z + dz + Math.sin(u * 0.5236) * 5 * m), z + dz + Math.sin(u * 0.5236) * 5 * m]); return r; };
+        b.face(ring(1.07, 0), '#4a9cc4', { layer: 2, up: 0.02 }); b.face(ring(1, 0), '#8fdcf7', { layer: 3, up: 0.03 });
+        [[-1.6, -1.5, -0.2, 2], [0.6, -2, 1.5, 0.4], [-0.4, -3.4, 0.4, -2]].forEach(function (e) { b.face([[X + e[0] - 0.09, Y, z + e[1]], [X + e[0] + 0.09, Y, z + e[1]], [X + e[2] + 0.09, Y, z + e[3]], [X + e[2] - 0.09, Y, z + e[3]]], '#ffffff', { layer: 4, up: 0.06 }); });
+      } else if (o[0] === 'a') pine3(q, X, Y - 0.1, z, 4.3 / 3.4, '#2f8f5b');
+      else if (o[0] === 'r') {
+        k = o[1] * 3; q.solid('dome', [X, Y - 0.05, z], [1, 0, 0.15], [0, 1.28, 0], [-0.15, 0, 0.85], '#7d8494', { edge: false }); q.solid('wedge', [X - 0.42, Y + 0.4, z - 0.45], [0.95 * Math.cos(k), 0, 0.95 * Math.sin(k)], [0, 0.95, 0], [-0.8 * Math.sin(k), 0, 0.8 * Math.cos(k)], '#6b7282'); q.solid('wedge', [X + 0.55, Y + 0.3, z - 0.35], [0.8, 0, 0.3], [0, 0.7, 0], [-0.3, 0, 0.8], '#8b92a2');
+        q.solid('dome', [X + 0.02, Y + 0.86, z], [0.72, 0, 0], [0, 0.5, 0], [0, 0, 0.62], '#ffffff', { edge: false });
+      } else if (o[0] === 'l') {
+        q.solid('cyl', [X, Y + 0.24, z], [0, -0.27, 0], [3.7, 0, 0], [0, 0, 0.27], '#a4672f', { top: '#f0c58d' }); q.solid('mid', [X - 0.3, Y + 0.48, z], [1.2, 0, 0], [0, 0.1, 0], [0, 0, 0.22], '#ffffff', { edge: false }); q.solid('tube', [X + 0.9, Y + 0.55, z - 0.05], [0.08, 0, 0], [0.16, 0.4, 0], [0, 0, 0.08], '#8a5526');
+        for (k = -1; k < 2; k += 2) b.face([0, 1, 2, 3, 4, 5, 6, 7].map(function (u) { return [X + k * 1.86, Y + 0.24 + Math.sin(u * 0.785) * 0.2, z + Math.cos(u * 0.785) * 0.2]; }), '#f0c58d', { layer: 1 });
+      } else if (RAMP[o[0]]) ramp3(q, b, a, o);
+    }
+    g3.segs[n] = b.done(); g3.solo[n] = q.done();
+  }
+  function ramp3(q, b, a, o) {
+    var r = RAMP[o[0]], z = o[2], x = cx(a, z) + o[1], x2 = cx(a, z + r.d) + o[1], y = hy(a, z), y2 = hy(a, z + r.d) + r.h, w = r.w, i, t, u, big = o[0] === 'k';
+    function P(s, k, up) { return [x + (x2 - x) * k + s * w, y + (y2 - y) * k + (up || 0), z + r.d * k]; }
+    q.hexa([[x - w, y - 0.3, z], [x + w, y - 0.3, z], [x2 + w, y2 - r.h - 0.3, z + r.d], [x2 - w, y2 - r.h - 0.3, z + r.d], P(-1, 0, 0.02), P(1, 0, 0.02), P(1, 1), P(-1, 1)], '#2b5f86', { top: big ? '#3db4f2' : '#ff8a3d' });
+    for (i = 0; i < 3; i++) { t = 0.1 + i * 0.27; u = t + 0.13; b.face([P(-0.5, t), P(0, u), P(0, u + 0.1), P(-0.5, t + 0.1)], '#ffffff', { layer: 3, up: 0.03 }); b.face([P(0, u), P(0.5, t), P(0.5, t + 0.1), P(0, u + 0.1)], '#ffffff', { layer: 3, up: 0.03 }); }
+    b.face([P(-1, 0.93), P(1, 0.93), P(1, 1), P(-1, 1)], '#f0443a', { layer: 3, up: 0.03 });
+    for (i = -1; i < 2; i += 2) { q.solid('tube', [x2 + i * (w + 0.1), y2 - r.h / 2 + 0.5, z + r.d - 0.1], [0.07, 0, 0], [0, r.h + 1, 0], [0, 0, 0.07], '#ffffff'); q.solid('mid', [x2 + i * (w + 0.1), y2 + 1.05, z + r.d - 0.1], [0.18, 0, 0], [0, 0.18, 0], [0, 0, 0.18], '#ffce1f', { edge: false }); }
+  }
+  function spin3(v, u, t) { var c = Math.cos(t), s = Math.sin(t), d = (v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * (1 - c); return [v[0] * c + (u[1] * v[2] - u[2] * v[1]) * s + u[0] * d, v[1] * c + (u[2] * v[0] - u[0] * v[2]) * s + u[1] * d, v[2] * c + (u[0] * v[1] - u[1] * v[0]) * s + u[2] * d]; }
+  // gira o que fn desenha em volta de Q (eixo u, ângulo t): gira a câmera ao contrário só na placa de vídeo
+  function turned(K, Q, u, t, fn) {
+    var cam = K.cam, R = K.R, U = K.UP, F = K.F, e, pic = K.pic, m = Math.sqrt(F[0] * F[0] + F[2] * F[2]) || 1, N = [-F[0] / m, 0, -F[2] / m];
+    e = spin3([cam.x - Q[0], cam.y - Q[1], cam.z - Q[2]], u, -t); K.cam = { x: Q[0] + e[0], y: Q[1] + e[1], z: Q[2] + e[2] }; K.R = spin3(R, u, -t); K.UP = spin3(U, u, -t); K.F = spin3(F, u, -t); K.sync3();
+    K.cam = K.eye = cam; K.R = R; K.UP = U; K.F = F;
+    K.pic = function (img, p, w, h, o) { var n = ((o && o.near) || 0), q = spin3([p[0] + N[0] * n - Q[0], p[1] - Q[1], p[2] + N[2] * n - Q[2]], u, t); if (spin3(N, u, t)[0] * F[0] + spin3(N, u, t)[1] * F[1] + spin3(N, u, t)[2] * F[2] < 0) pic.call(K, img, [Q[0] + q[0], Q[1] + q[1], Q[2] + q[2]], w, h, { x: spin3(R, u, t), y: spin3([0, 1, 0], u, t), flash: o && o.flash }); };
+    fn(); K.pic = pic; K.sync3();
+  }
+  function skier3(K, p, x, y, z, slope) {
+    var air = p.air || p.y > 0.2, o = { back: true, h: 1.75, shadow: false, arm: 48, arm2: -48, reach: 0.9, crouch: Math.max(0, p.tk) * 0.95 + 0.15, lean: p.s * 24 }, a, u, t = 0, dx = p.s * 0.55 + slope, Q;
+    K.shade(x, z, 0.55, air ? 0.2 : 0.28, y); y += p.y; if (p.inv && !p.fall && Math.floor(K.time * 9) % 2) o.alpha = 0.29;   // abaixo de 0.3 o motor não desenha o contorno, e o boneco fica claro
+    Q = [x, y + 0.85, z]; if (K.cs(Q)[2] < 0.6) return;
+    if (p.fall > 0) { t = Math.min(1, (1.15 - p.fall) * 3) * 1.4 * (p.id % 2 ? 1 : -1); u = [0, 0, 1]; Q[1] = y + 0.3; o.arm = 130; o.arm2 = -120; o.crouch = 0; o.lean = 0; }
+    else if (p.tr) {
+      a = p.ta * Math.PI * 2; o.crouch = 0.8; o.lean = 0; o.arm = 100; o.arm2 = -100;
+      if (p.tr === 'U') { u = [1, 0, 0]; t = -a; } else if (p.tr === 'D') { u = [1, 0, 0]; t = a; } else { u = [0, 1, 0]; t = p.tr === 'L' ? -a : a; if (Math.cos(a) < 0) { o.back = false; t += Math.PI; } }
+    } else if (p.air) { o.arm = p.gr ? 12 : 105; o.arm2 = p.gr ? -12 : -105; o.crouch = p.gr ? 1 : 0.35; }
+    else if (p.tk < -0.25) { o.arm = 78; o.arm2 = -78; }
+    function all() {
+      var i, w = p.tk < -0.25 && !p.air ? 0.3 : 0, ga = K.ctx.globalAlpha; if (o.alpha) K.ctx.globalAlpha = ga * o.alpha;
+      for (i = -1; i < 2; i += 2) {
+        var A = [x + i * 0.19 - dx * 0.7 + i * w, y + 0.05, z - 0.75], B = [x + i * 0.19 + dx * 1.05 - i * w * 0.5, y + 0.07 + (p.air ? 0.35 : 0), z + 1.05], D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], m = Math.sqrt(D[0] * D[0] + D[2] * D[2]), S = [D[2] / m * 0.15, 0, -D[0] / m * 0.15];
+        K.solid('box', [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2], S, [0, 0.05, 0], D, '#ffce1f'); K.solid('box', [B[0] + D[0] * 0.06, B[1] + 0.07, B[2] + D[2] * 0.06], S, [0, 0.05, 0], [D[0] * 0.15, 0.16, D[2] * 0.15], '#f0443a');
+      }
+      K.ctx.globalAlpha = ga; K.person(p.id, x, y + 0.05, z, o);
+    }
+    if (t) turned(K, Q, u, t, all); else all();
+  }
+  function flag3(K, x, y, z, col, dir, k) {   // k = quanto ainda está de pé (a que já passou afunda na neve)
+    var h = 2.3 * k, w = Math.sin(K.time * 7 + z) * 0.07, i, p = [], q = []; if (k <= 0.03) return;
+    K.rod([x, y - 0.1, z], [x, y + h, z], 0.05, '#ffffff'); K.solid('dot', [x, y + h + 0.05, z], [0.1, 0, 0], [0, 0.1, 0], [0, 0, 0.1], '#ffce1f');
+    for (i = 0; i < 4; i++) { p.push([x + dir * (0.04 + i * 0.37), y + h - 0.02 - i * 0.05 + w * i * 0.3, z + Math.sin(K.time * 6 + i * 1.3 + x) * 0.05 * i]); q.unshift([p[i][0], p[i][1] - 0.95 * k + i * 0.05, p[i][2]]); }
+    K.poly(p.concat(q), col, INK);
+  }
+  function view3d(K, S, C, slot, who, X0, zc, L, many, yaw, hz) {
+    var c = K.ctx, me = S.ps[slot], a = C.a, far = many > 2 ? 78 : 150, late = [], i, j, k, n, o, z, X, Y, p, gr, yy = hy(a, who.z), e = K.cam;
+    kit3(K, C); gr = c.createLinearGradient(0, 0, 0, Math.max(10, hz)); gr.addColorStop(0, L.a); gr.addColorStop(1, L.b); c.fillStyle = gr; c.fillRect(-2, -2, K.W + 4, K.H + 4);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(K.W * 0.78 - yaw * K.focal, hz * 0.4, K.H * 0.085, 0, 7); c.fill(); c.fillStyle = '#ffef9e'; c.beginPath(); c.arc(K.W * 0.78 - yaw * K.focal, hz * 0.4, K.H * 0.06, 0, 7); c.fill();
+    K.drawBatch(mounts(K, C.lv), { T: [e.x, -2.2, e.z] });
+    for (i = many > 2 ? 2 : 0; i < 4; i++) { k = (i - 1.5) * 0.42 + Math.sin(i * 5) * 0.1; K.cloud(e.x + Math.sin(k) * 300, 88 + (i % 2) * 34, e.z + Math.cos(k) * 300, 7 + (i % 3) * 2, C.lv === 'avalanche' ? '#b9b4cc' : C.lv === 'manobras' ? '#ffe9d2' : '#ffffff'); }
+    K.fog = L.b; K.sync3();
+    for (n = Math.floor((zc - 2) / SEG); n * SEG < who.z + far; n++) {
+      seg3(K, C, n); z = n * SEG; K.drawBatch(g3.segs[n]); K.drawBatch(g3.solo[n], { near: 1.2 });
+      K.drawBatch(g3.grove[((n * 7) % 3 + 3) % 3], { T: [cx(a, z), hy(a, z), z], Z: [(cx(a, z + SEG) - cx(a, z)) / SEG, (hy(a, z + SEG) - hy(a, z)) / SEG, 1] });
+    }
+    for (i = 0; i < S.ps.length; i++) {   // riscos dos esquis
+      var tk = tracks[i], A = [], B = []; if (!tk) continue;
+      for (j = 0; j <= tk.length; j++) {
+        k = tk[j]; if (!k || k[1] < zc + 1.5 || k[1] > who.z + 70 || k[2]) { if (A.length > 1) { K.ribbon(A, '#b3cbe0', 0.13); K.ribbon(B, '#b3cbe0', 0.13); } A = []; B = []; continue; }
+        X = cx(a, k[1]) + k[0]; Y = hy(a, k[1]) + 0.03; A.push([X - 0.19, Y, k[1]]); B.push([X + 0.19, Y, k[1]]);
+      }
+    }
+    for (i = 0; i < C.obs.length; i++) {
+      o = C.obs[i]; z = o[2]; if (z > who.z + far) break; if (z < zc - 3) continue; X = cx(a, z) + o[1]; Y = hy(a, z);
+      if (o[0] === 'b') for (n = 0; n < 3; n++) { var zz = z - 1.6 + n * 1.5; K.poly([[X - 1.7, Y + 0.05, zz], [X, Y + 0.05, zz + 1.3], [X + 1.7, Y + 0.05, zz], [X + 1.7, Y + 0.05, zz + 0.8], [X, Y + 0.05, zz + 2.1], [X - 1.7, Y + 0.05, zz + 0.8]], Math.floor(K.time * 8) % 3 === n ? '#fff3b0' : '#ffce1f', z < who.z + 16 ? INK : null); }
+      else if (o[0] === 'g') { k = Math.max(0, Math.min(1, (z - who.z + 2.6) / 2.4)); n = o[4] ? '#3db4f2' : '#f0443a'; flag3(K, X - o[3], Y, z, n, -1, k); flag3(K, X + o[3], Y, z, n, 1, k); }
+      else if (o[0] === 's') { if (z > zc + 2 && !gone(S, i)) { K.shade(X, z, 0.7, 0.2, Y); K.drawBatch(g3.man, { T: [X, Y, z] }); } }
+      else if (o[0] === 't' && z > zc + 2 && (!me.got || me.got.indexOf(i) < 0)) { k = K.time * 2.2 + z; K.shade(X, z, 0.4, 0.2, Y); K.drawBatch(g3.star, { T: [X, Y + 1.1 + Math.sin(K.time * 4 + z) * 0.12, z], X: [Math.cos(k), 0, Math.sin(k)], Z: [-Math.sin(k), 0, Math.cos(k)] }); }
+    }
+    if (C.lv !== 'avalanche' && C.L < who.z + far + 20 && C.L > zc - 8) {
+      X = cx(a, C.L); Y = hy(a, C.L); K.drawBatch(g3.end, { T: [X, Y, C.L], near: 1.5 });
+      if (C.L > zc + 1) { n = K.label('CHEGADA', INK); K.pic(n, [X, Y + 3.87, C.L - 0.3], 1.3 * n.width / 96, 1.3, { x: [1, 0, 0], y: [0, 1, 0] }); }
+    }
+    for (i = 0; i < S.ps.length; i++) {
+      p = S.ps[i]; if (p.out || p.z < zc + 1 || p.z > who.z + far - 6) continue; X = cx(a, p.z);
+      if (p !== who && p.z < who.z - 0.6) { if (p.z < zc + 3.2) continue; if (Math.abs(p.x - who.x) < 1) c.globalAlpha = 0.29; }
+      skier3(K, p, X + p.x, hy(a, p.z), p.z, cx(a, p.z + 1) - X); c.globalAlpha = 1; if (p !== who && p.z - who.z > 1 && p.z - who.z < 60) late.push([p, X + p.x, hy(a, p.z)]);
+    }
+    for (i = many > 2 ? Math.max(0, dots.length - 20) : 0; i < dots.length; i++) { o = dots[i]; if (o.z < zc + 1.5 || o.z > who.z + 40) continue; k = Math.max(0.03, o.r * 0.6); K.solid('dot', [cx(a, o.z) + o.x, hy(a, o.z) + Math.max(0.05, o.y), o.z], [k, 0, 0], [0, k, 0], [0, 0, k], o.c, { ink: false }); }
+    K.fog = null; K.sync3();
+    if (C.lv === 'avalanche') snow3(K, who.z - S.av);
+    for (i = 0; i < late.length; i++) mark(K, late[i][0], late[i][1], late[i][2]);
+  }
+  function snow3(K, d) {   // a avalanche chega: bolas de neve subindo pela frente da câmera
+    var k = Math.max(0, Math.min(1, 1 - (d - 3) / 27)), i, j, x, y, r, D = 3.4, m = D / K.focal, e = K.cam, R = K.R, U = K.UP, F = K.F, q; if (k <= 0) return;
+    for (j = 0; j < 2; j++) for (i = 0; i < 11; i++) {
+      x = ((i + j * 0.5) / 10.5 - 0.5) * 2; y = K.H * (0.5 + 0.13 + j * 0.05) - k * K.H * (0.1 + 0.32 * x * x) + Math.sin(K.time * 5 + i * 2 + j) * K.H * 0.014; r = K.H * 0.15 * (0.75 + hash(i + j * 20) * 0.5) * (j ? 0.75 : 1) * m; x *= K.W * 0.54 * m; y *= -m; q = D - j * 0.5;
+      K.solid('ball', [e.x + R[0] * x + U[0] * y + F[0] * q, e.y + R[1] * x + U[1] * y + F[1] * q, e.z + R[2] * x + U[2] * y + F[2] * q], [r, 0, 0], [0, r, 0], [0, 0, r], (i + j) % 3 ? '#ffffff' : '#e6ebf7', { inkK: 0.8 });
+    }
+  }
+
   function view(K, S, G, C, slot, R, many) {
     var c = K.ctx, me = S.ps[slot], who = me, i, j, z, L = LOOK[C.lv] || LOOK.slalom, a = C.a, V = st[slot] || (st[slot] = { x: 0, f: 54, z: 0 }), FW = K.W, FH = K.H;
     if (me.out) { for (i = 0; i < S.ps.length; i++) if (!S.ps[i].out && (who.out || S.ps[i].z > who.z)) who = S.ps[i]; }
-    c.save(); c.beginPath(); c.rect(R[0], R[1], R[2], R[3]); c.clip(); c.translate(R[0], R[1]); K.W = R[2]; K.H = R[3];
+    c.save(); c.beginPath(); c.rect(R[0], R[1], R[2], R[3]); c.clip(); c.translate(R[0], R[1]); K.W = R[2]; K.H = R[3]; if (K.three) K.view3(R[0], R[1], R[2], R[3]);
     if (Math.abs(who.z - V.z) > 20) V.x = who.x; V.z = who.z; V.x += (who.x - V.x) * Math.min(1, K.dt * 7); V.f += ((who.bo ? 66 : who.air ? 60 : 55) - V.f) * Math.min(1, K.dt * 4);
     var zc = who.z - 7.6, lift = Math.max(0, who.y) * 0.62, X = cx(a, who.z), tall = R[3] > R[2];
     K.look({ id: 'v' + slot, x: cx(a, zc) + V.x * 0.86, y: hy(a, who.z) + 3.9 + lift, z: zc, tx: cx(a, who.z + 13) + V.x * 0.62, ty: hy(a, who.z + 13) + 0.3 + lift * 0.8, tz: who.z + 13, fov: V.f + (tall ? 5 : 0), ease: 0 });
-    var hz = K.horizon(), far = many > 2 ? 104 : 150, rows = [], sp = many > 2 ? 8 : 6, z0 = Math.floor((zc + 1) / sp) * sp, bw = K.H * 2.7, bh = bw / 6, yaw = Math.atan2(K.F[0], K.F[2]), bk = backdrop(C.lv);
+    var hz = K.horizon(), far = many > 2 ? 104 : 150, rows = [], sp = many > 2 ? 8 : 6, z0 = Math.floor((zc + 1) / sp) * sp, bw = K.H * 2.7, bh = bw / 6, yaw = Math.atan2(K.F[0], K.F[2]), bk = K.three ? null : backdrop(C.lv);
+    if (K.three) view3d(K, S, C, slot, who, X, zc, L, many, yaw, hz); else {
     c.fillStyle = L.a; c.fillRect(-20, -20, K.W + 40, hz * 0.55 + 20); c.fillStyle = L.b; c.fillRect(-20, hz * 0.55, K.W + 40, K.H);
     c.fillStyle = '#ffef9e'; c.beginPath(); c.arc(K.W * 0.78 - yaw * K.W * 0.5, hz * 0.45, K.H * 0.06, 0, 7); c.fill();
     c.drawImage(bk, K.W / 2 - bw / 2 - yaw * K.focal * 0.7, hz - bh * 0.86, bw, bh);
@@ -158,11 +336,12 @@
       else if (o[0] === 'l') { K.path([[X - 1.8, j + 0.24, it.z], [X + 1.8, j + 0.24, it.z]], INK, 0.62); K.path([[X - 1.8, j + 0.24, it.z], [X + 1.8, j + 0.24, it.z]], '#a4672f', 0.46); K.path([[X - 1.5, j + 0.36, it.z], [X + 1.4, j + 0.36, it.z]], '#fff', 0.14); K.disc(X + 1.95, j + 0.24, it.z - 0.05, 0.25, '#f0c58d', INK, 'z'); }
     }
     for (i = 0; i < dots.length; i++) { var d = dots[i]; if (d.z < zc + 1.5) continue; q = K.p(cx(a, d.z) + d.x, hy(a, d.z) + Math.max(0.05, d.y), d.z); var r = Math.max(2, d.r * q.s); c.fillStyle = d.c; c.fillRect(q.x - r / 2, q.y - r / 2, r, r); }
+    }
     if (who.bo) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = K.H * 0.006; c.beginPath(); for (i = 0; i < 12; i++) { var an = i / 12 * 6.283 + Math.floor(K.time * 14), r1 = K.H * (0.62 + hash(i + Math.floor(K.time * 14)) * 0.2); c.moveTo(w2 + Math.cos(an) * r1 * 1.3, h2 + Math.sin(an) * r1 * 0.8); c.lineTo(w2 + Math.cos(an) * r1 * 1.9, h2 + Math.sin(an) * r1 * 1.2); } c.stroke(); }
     if (C.lv === 'avalanche') cloud(K, who.z - S.av);
     if (S.st === 'run') hints(K, C, me, many);
     over(K, S, G, me, who, many, C);
-    c.restore(); K.W = FW; K.H = FH;
+    if (K.three) K.view3(); c.restore(); K.W = FW; K.H = FH;
   }
   function gone(S, n) { for (var i = 0; i < S.ps.length; i++) if (S.ps[i].hs && S.ps[i].hs.indexOf(n) >= 0) return true; return false; }
   function mark(K, p, x, y) { var q = K.p(x, y + 2.15 + p.y, p.z), s = Math.max(7, Math.min(16, q.s * 0.3)); shape(K.ctx, [q.x - s, q.y - s * 1.3, q.x + s, q.y - s * 1.3, q.x, q.y], K.color(p.id), 3); }
@@ -176,7 +355,7 @@
   // nuvem de neve entrando pelos cantos quando a avalanche está perto
   function cloud(K, d) {
     var k = Math.max(0, Math.min(1, 1 - (d - 3) / 27)), c = K.ctx, i, r = K.H * 0.3, x, y; if (k <= 0) return;
-    for (i = 0; i < 11; i++) { x = (i / 10 - 0.5) * 2; y = K.H + r * 0.55 - k * K.H * (0.1 + 0.34 * x * x) + Math.sin(K.time * 5 + i * 2) * K.H * 0.012; var rr = r * (0.75 + hash(i) * 0.4); c.drawImage(art.puff, K.W / 2 + x * K.W * 0.54 - rr / 2, y - rr / 2 - r * 0.25, rr, rr); }
+    for (i = 0; i < 11; i++) { x = (i / 10 - 0.5) * 2; y = K.H + r * 0.55 - k * K.H * (0.1 + 0.34 * x * x) + Math.sin(K.time * 5 + i * 2) * K.H * 0.012; var rr = r * (0.75 + hash(i) * 0.4); if (!K.three) c.drawImage(art.puff, K.W / 2 + x * K.W * 0.54 - rr / 2, y - rr / 2 - r * 0.25, rr, rr); }
     if (d < 14 && Math.floor(K.time * 6) % 2) { c.lineWidth = K.H * 0.03; c.strokeStyle = '#f0443a'; c.strokeRect(0, 0, K.W, K.H); }
   }
   function hints(K, C, p, many) {

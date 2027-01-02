@@ -203,16 +203,15 @@ Use a mesma sala: abra `/tv`, entre pelo QR nos celulares e escolha **KART**.
 O primeiro piloto escolhe **CORRIDA** ou **BATALHA**. Cada piloto escolhe personagem,
 kart e **ESTOU PRONTO**. O primeiro piloto toca **LARGAR**.
 
-- A TV desenha em Canvas 2D, no estilo dos jogos de corrida dos anos 90: não precisa de WebGL e roda no navegador da TV da sala. Os celulares não carregam o desenho.
-- O celular vira um controle na **horizontal** (em pé, ele pede para virar). Polegar esquerdo no
-  volante analógico: pouco movimento vira pouco, até o fim vira tudo. Polegar direito: **DRIFT**, **ITEM** e **TURBO**.
+- A TV desenha em 3D com contorno de tinta (WebGL) quando a máquina aguenta. Na TV antiga ou sem placa de vídeo, volta sozinha para o desenho 2D. Os celulares não carregam o desenho.
+- **O celular deitado é o volante:** gire o aparelho para virar (precisa de HTTPS). **A** e **B** grandes ficam nos
+  polegares; **X** (item) e **Y** (turbo) ao lado; **CENTRALIZAR** acerta o meio. Prefere o analógico na tela? Desligue "Volante" antes da largada.
 - Segure **A** para acelerar. Segure **DRIFT** entrando na curva: a derrapagem trava o lado da curva,
   o botão vai enchendo e, ao soltar com carga, sai um turbo. **ITEM** usa o item que só o seu celular mostra;
   **TURBO** tem um tempo de recarga.
 - Vibração (quando o celular tem): pegou item, usou item, bateu, turbo de derrapagem.
 - **Pistas:** Circuito Aurora, Avenida Neon, Serra Gelada e Praia do Turbo. **Arenas de batalha:** Forte Prisma e Caldeira. Dá para sortear.
 - **CPU:** de 0 a 3 rivais, em Fácil, Médio ou Difícil. Dá para jogar sozinho.
-- **Volante de verdade:** ligue a opção no celular e incline para virar (precisa de HTTPS). **CENTRALIZAR** acerta o meio.
 - **Largada turbo:** aperte **A** bem na hora do JÁ. O som do jogo sai na TV.
 - Dois pilotos usam duas câmeras. Três ou quatro usam uma grade na mesma tela.
 - Depois do resultado, use **JOGAR DE NOVO** ou volte para a biblioteca. Nomes e cores ficam na sala.

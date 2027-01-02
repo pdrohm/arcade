@@ -113,13 +113,16 @@ test('volante: zona morta, curva suave, simétrico e no máximo ±1', () => {
   for (let r = 3; r <= 34; r++) { const v = steer(r); assert.ok(v >= last && v - last < .08, 'sem saltos em ' + r); assert.equal(steer(-r) + v, 0); last = v; }
   assert.ok(steer(12) < .3, 'pouca inclinação, curva leve');
 });
-test('volante: liga com um toque, guarda a escolha e volta ao analógico se o sensor não vier', async () => {
-  for (const [answer, kept] of [['ok', '1'], ['denied', '0'], ['none', '0']]) {
+test('volante: vem ligado, o PRONTO pede o sensor e só a chave da tela desliga para a próxima vez', async () => {
+  for (const answer of ['ok', 'denied', 'none']) {
     const p = phone(answer);
-    p.ARCADE.phone.act('kart-tilt', { dataset: {} }, { send() {} });
+    p.ARCADE.phone.act('kart-ready', { dataset: {} }, { send() {} });
     await new Promise(setImmediate);
-    assert.equal(p.saved.kart_tilt, kept, answer);
+    assert.equal(p.saved.kart_tilt, undefined, answer + ': sensor negado não grava nada');
     assert.equal(p.sensor.centered, answer === 'ok' ? 1 : 0);
     assert.equal(p.sensor.wheel, true);
+    if (answer !== 'ok') continue;
+    p.ARCADE.phone.act('kart-tilt', { dataset: {} }, { send() {} });
+    assert.equal(p.saved.kart_tilt, '0');
   }
 });

@@ -229,5 +229,5 @@
     return c;
   }
   function checker() { var c = make(16, 16), ctx = c.getContext('2d'); ctx.fillStyle = '#fff1c9'; ctx.fillRect(0, 0, 16, 16); ctx.fillStyle = INK; ctx.fillRect(0, 0, 8, 8); ctx.fillRect(8, 8, 8, 8); return c; }
-  window.KartSprites = { INK: INK, DIRS: DIRS, make: make, shade: shade, mix: mix, ellipse: ellipse, render: render, kart: kart, itembox: itembox, rocket: rocket, bomb: bomb, mine: mine, banana: banana, nitro: nitro, pole: pole, scenery: scenery, star: star, panorama: panorama, clouds: clouds, checker: checker };
+  window.KartSprites = { INK: INK, driverParts: driverParts, kartParts: kartParts, DIRS: DIRS, make: make, shade: shade, mix: mix, ellipse: ellipse, render: render, kart: kart, itembox: itembox, rocket: rocket, bomb: bomb, mine: mine, banana: banana, nitro: nitro, pole: pole, scenery: scenery, star: star, panorama: panorama, clouds: clouds, checker: checker };
 })();

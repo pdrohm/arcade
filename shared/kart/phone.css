@@ -121,16 +121,28 @@ body.kart-driving #app>.head,body.kart-driving #app>.btn.ghost{display:none}
 .kart-item.empty{filter:saturate(.35)}.kart-item.empty.held{filter:saturate(.35) brightness(.85)}
 .kart-boost.cooldown{filter:grayscale(.8);color:#55555e}.kart-boost.cooldown.held{filter:grayscale(.8) brightness(.85)}
 .kart-help{margin:0;text-align:center;font-size:10px;font-weight:700;letter-spacing:.12em;color:#8a8a92;align-self:end}
-/* Volante por inclinação: B grande à esquerda; no meio, o volante que gira junto e o botão de centralizar. */
-.kart-controller.tilt .kart-stick-well{display:none}
-.kart-tilt-drift{--charge:0;--face:#ffce1f;width:min(25vw,52dvh,220px);height:min(25vw,52dvh,220px);font-size:clamp(34px,7vw,60px)}
-.kart-tilt-drift>*{position:relative;z-index:1}.kart-tilt-drift .kart-drift-fill{position:absolute;z-index:0}.kart-tilt-drift small{font-size:10px}
-.kart-tilt-drift.charged{outline:5px solid #3db4f2;outline-offset:3px}.kart-tilt-drift.charged .kart-drift-fill{background:#3db4f2}
-.kart-wheel-box{display:flex;flex-direction:column;align-items:center;gap:10px}
-.kart-wheel-view{position:relative;width:min(13vw,24dvh);height:min(13vw,24dvh);border:7px solid #f1f0ea;border-radius:50%;box-shadow:0 0 0 3px var(--pixel),inset 0 0 0 3px var(--pixel)}
-.kart-wheel-view::before{content:"";position:absolute;left:0;right:0;top:50%;height:7px;margin-top:-3px;background:#f1f0ea}
-.kart-wheel-view::after{content:"";position:absolute;left:50%;top:50%;bottom:0;width:7px;margin-left:-3px;background:#f1f0ea}
-.kart-wheel-view i{position:absolute;left:50%;top:-9px;width:12px;height:12px;margin-left:-6px;background:#f0443a;border:2px solid var(--pixel)}
+/* Volante: o celular deitado é o volante inteiro. --w/--h são 1% da largura/altura de quem está olhando:
+   com a rotação travada (.side) a tela está em pé, o controle é desenhado de lado e as duas trocam. */
+.kart-controller.tilt{--w:1vw;--h:1vh;--h:1dvh}
+.kart-controller.tilt.side{--w:1vh;--w:1dvh;--h:1vw;inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);padding:10px max(10px,env(safe-area-inset-bottom)) 10px max(10px,env(safe-area-inset-top))}
+.kart-controller.tilt .kw{max-width:none;padding:8px 20px 10px;border-radius:calc(var(--h)*14) calc(var(--h)*14) calc(var(--h)*36) calc(var(--h)*36);border-color:var(--player-color);border-width:5px;grid-template:38px minmax(0,1fr) 16px / minmax(0,1fr);box-shadow:inset 0 3px 0 var(--pad-hi),inset 0 -6px 0 var(--pad-shadow)}
+.kart-controller.tilt .kart-controller-header{padding:0 calc(var(--h)*6)}
+.kw-row{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--w)*1.4);min-height:0}
+.kart-controller.tilt .kart-pad{min-width:0;min-height:0}
+.kart-controller.tilt .kw-grip{--d:min(calc(var(--w)*23),calc(var(--h)*60));flex:none;width:var(--d);height:var(--d);max-width:none;max-height:none;font-size:calc(var(--h)*17)}
+.kart-controller.tilt .kw-grip small{font-size:calc(var(--h)*3.1);letter-spacing:.06em}
+.kart-controller.tilt .kw-key{--d:min(calc(var(--w)*11.2),calc(var(--h)*29));flex:none;width:var(--d);height:var(--d);font-size:calc(var(--h)*8);align-self:flex-start;margin-top:calc(var(--h)*3)}
+.kart-controller.tilt .kw-key small{font-size:calc(var(--h)*2.7);max-width:96%;overflow:hidden;white-space:nowrap}
+.kart-tilt-drift{--charge:0;--face:#ffce1f}.kw-a{--face:#f0443a}.kw-x{--face:#3db4f2}.kw-y{--face:#35d07f}
+.kart-tilt-drift>*{position:relative;z-index:1}.kart-tilt-drift .kart-drift-fill{position:absolute;z-index:0;border-radius:50%}
+.kart-tilt-drift.charged{outline:5px solid #3db4f2;outline-offset:3px;border-radius:50%}.kart-tilt-drift.charged .kart-drift-fill{background:#3db4f2}
+/* Com item na mão, o desenho dele toma o lugar da letra X. */
+.kart-controller.tilt .kw-x .kart-item-slot{display:none;border:0;width:58%;height:58%}.kart-controller.tilt .kw-x .kart-item-slot.ready{display:block}.kart-controller.tilt .kw-x .kart-item-slot.ready+b{display:none}
+.kart-wheel-box{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;align-self:flex-end;gap:calc(var(--h)*4);padding-bottom:calc(var(--h)*3)}
+.kart-wheel-view{position:relative;width:calc(var(--h)*30);height:calc(var(--h)*30);border:8px solid #f1f0ea;border-radius:50%;box-shadow:0 0 0 3px var(--pixel),inset 0 0 0 3px var(--pixel)}
+.kart-wheel-view::before{content:"";position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;background:#f1f0ea}
+.kart-wheel-view::after{content:"";position:absolute;left:50%;top:50%;bottom:0;width:8px;margin-left:-4px;background:#f1f0ea}
+.kart-wheel-view i{position:absolute;left:50%;top:-10px;width:14px;height:14px;margin-left:-7px;background:#f0443a;border:2px solid var(--pixel)}
 .kart-wheel-box [data-center]{min-height:44px;padding:0 12px;border:3px solid var(--pixel);background:#fff;color:var(--pixel);box-shadow:3px 3px 0 #35d07f;font:900 12px/1 'Archivo',sans-serif;touch-action:none}
 .kart-wheel-box [data-center]:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #35d07f}
 /* aviso curto em pé: deitado é mais confortável, mas não é obrigatório */
@@ -161,11 +173,9 @@ body.kart-driving #app>.head,body.kart-driving #app>.btn.ghost{display:none}
 .kart-stick-area{grid-column:1;grid-row:2;align-self:end}
 .kart-stick-well{padding:8px}
 .kart-stick{width:40vw;height:40vw;max-width:220px;max-height:220px}
-.kart-wheel-view{width:34vw;height:34vw;max-width:170px;max-height:170px}.kart-wheel-box{gap:16px}.kart-wheel-box [data-center]{font-size:15px;padding:0 18px}
 .kart-actions{grid-column:2;grid-row:2;align-self:end;width:46vw;height:46vw;max-width:250px;max-height:250px}
 .kart-pad{width:13vw;height:13vw;min-width:48px;min-height:48px;font-size:18px}
 .kart-throttle{width:15vw;height:15vw}
 .kart-pad small{font-size:8px}
 .kart-player{max-width:48%}
-.kart-pad.kart-tilt-drift{width:40vw;height:40vw;max-width:210px;max-height:210px;font-size:54px}.kart-pad.kart-tilt-drift small{font-size:10px}
 }

@@ -11,17 +11,19 @@
   // ---------- volante por inclinação (/shared/motion/sensor.js) ----------
   // Ângulo do celular (graus, + = direita) → direção de -1 a 1: zona morta, curva suave, tudo em 34°.
   const TILT = { dead: 3, full: 34, stale: 1500 };
+  const wrap = roll => ((roll + 180) % 360 + 360) % 360 - 180;
   function tiltSteer(roll) {
     if (!Number.isFinite(roll)) return 0;
-    const deg = ((roll + 180) % 360 + 360) % 360 - 180;
+    const deg = wrap(roll);
     const t = Math.min(1, Math.max(0, Math.abs(deg) - TILT.dead) / (TILT.full - TILT.dead));
     return Math.round(Math.sign(deg) * (.75 * t + .25 * t * t) * 100) / 100 || 0;
   }
-  const store = { get() { try { return localStorage.getItem('kart_tilt') === '1'; } catch (_) { return false; } }, set(v) { try { localStorage.setItem('kart_tilt', v ? '1' : '0'); } catch (_) { /* sem armazenamento */ } } };
+  const store = { get() { try { return localStorage.getItem('kart_tilt') !== '0'; } catch (_) { return true; } }, set(v) { try { localStorage.setItem('kart_tilt', v ? '1' : '0'); } catch (_) { /* sem armazenamento */ } } };
+  // Ligado de fábrica. Só a chave da tela grava '0': sensor negado uma vez não desliga o volante para sempre.
   const tilt = { want: store.get(), state: 'off' };   // state: off, asking, on, denied, none
   const tilting = () => tilt.want && tilt.state === 'on';
   const TILT_TEXT = {
-    off: 'Segure o celular como um volante e vire. Os botões ficam nos polegares.', asking: 'Pedindo o sensor…', on: 'Ligado. Vire o celular para fazer a curva.',
+    off: 'Desligado. Você pilota com o analógico.', asking: 'Pedindo o sensor…', on: 'Ligado. Deite o celular, segure com as duas mãos e gire para fazer a curva.',
     denied: 'O celular não deixou usar o sensor. Você pilota com o analógico.', none: 'Sem sensor aqui (precisa de HTTPS e giroscópio). Você pilota com o analógico.',
   };
   function askTilt() {   // sempre dentro de um toque: o iPhone exige
@@ -32,8 +34,15 @@
     M.request().then(r => {
       tilt.state = r === 'ok' ? 'on' : r;
       if (r === 'ok') M.center(); else tilt.want = false;
-      store.set(tilt.want); if (A.redraw) A.redraw();
+      if (A.redraw) A.redraw();
     });
+  }
+  // Tela cheia no mesmo toque do PRONTO: no Android ela deixa travar deitado, e a tela não vira no meio da curva.
+  let opened = false;
+  function immersive() {
+    const el = document.documentElement;
+    if (!el || !el.requestFullscreen || document.fullscreenElement || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
+    try { Promise.resolve(el.requestFullscreen()).then(() => { opened = true; }, () => {}); } catch (_) { /* sem tela cheia o volante funciona igual */ }
   }
   const I = () => window.KartIcons;
   const portrait = (i, color, cls = 'ks-portrait') => `<span class="${cls}" style="background:${I() ? I().driverBg(i) : '#cfe2ee'}">${I() ? I().driver(i, color) : ''}</span>`;
@@ -43,14 +52,15 @@
   const hero = (kicker, title, sub) => `<div class="ks-hero"><span class="ks-kicker">${kicker}</span><b class="ks-logo">${title}</b>${sub ? `<p class="ks-sub">${sub}</p>` : ''}</div>`;
   const mine = c => c.G.roster.find(p => c.you && p.pid === c.you.pid);
   const driving = c => ['loading', 'countdown', 'playing'].includes(c.G.phase) && !!mine(c);
-  function stop() { if (controller) controller.destroy(); controller = null; lastItem = null; document.body.classList.remove('kart-driving'); }
+  function stop() {
+    if (controller) { controller.destroy(); if (opened && document.fullscreenElement) document.exitFullscreen().catch(() => {}); opened = false; } controller = null; lastItem = null; document.body.classList.remove('kart-driving'); }
   const EDGE_GAP = 16, STEER_GAP = 33, HEARTBEAT = 100, DEADZONE = .08;
   class PhoneController {
     constructor(root) {
       this.root = root; this.matchId = context.G.matchId; this.pointers = new Map(); this.keys = new Set();
       this.steer = 0; this.stickId = null; this.queue = []; this.lastSent = -Infinity; this.lastState = null; this.dead = false;
       this.connected = true; this.focused = !document.hidden; this.portrait = false; this.lastHaptic = -Infinity;
-      this.pending = null; this.pendingAt = Infinity; this.tilt = tilting() && !!window.MotionSensor; this.tiltAt = -Infinity;
+      this.pending = null; this.pendingAt = Infinity; this.tilt = tilting() && !!window.MotionSensor; this.tiltAt = -Infinity; this.turn = 0; this.farAt = 0;
       this.abort = new AbortController(); const options = { signal: this.abort.signal };
       this.stick = root.querySelector('[data-stick]'); this.knob = root.querySelector('.kart-stick-knob'); this.conn = root.querySelector('.kart-conn');
       const capture = (el, id) => { try { el.setPointerCapture(id); } catch (_) { /* Synthetic/unsupported pointer capture. */ } };
@@ -65,6 +75,8 @@
         const center = root.querySelector('[data-center]');
         if (center) center.addEventListener('pointerdown', e => { e.preventDefault(); this.recenter(); this.haptic(15); }, options);
       }
+      // Página recarregada no meio da corrida: o sensor só pode ligar dentro de um toque.
+      else if (tilt.want && tilt.state === 'off') root.addEventListener('click', () => { if (tilt.state === 'off') askTilt(); }, options);
       const releaseStick = e => { if (e.pointerId !== this.stickId) return; this.stickId = null; this.steer = 0; this.paintStick(0, 0); this.request(); };
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.stick.addEventListener(type, releaseStick, options);
       for (const button of root.querySelectorAll('[data-control]')) {
@@ -104,6 +116,10 @@
           }
         } catch (_) { /* Rotation detection remains available without fullscreen/lock. */ }
       }, options);
+      if (this.tilt) {
+        this.tip(true);
+        if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').then(() => { this.locked = true; }, () => {});
+      }
       this.orientation(); this.interval = setInterval(() => this.request(), HEARTBEAT);
     }
     available() { return !this.dead && this.connected && this.focused && !document.hidden && this.root.isConnected; }
@@ -113,11 +129,13 @@
     orientation() {
       const portrait = this.coarse.matches && !this.landscape.matches;
       if (portrait !== this.portrait) {
-        const turned = this.turned; this.turned = true; this.portrait = portrait; this.clear(); this.tip(portrait);
-        // Girou de em pé para deitado (ou o contrário): a posição nova vira o centro do volante.
-        if (this.tilt && turned) { clearTimeout(this.leanT); this.leanT = setTimeout(() => this.recenter(), 450); }
+        this.portrait = portrait;
+        // No volante a tela pode virar só porque a curva foi forte: não solta o A nem mexe no centro.
+        if (!this.tilt) { this.clear(); this.tip(portrait); }
       }
       this.root.classList.toggle('portrait', portrait);
+      // Com a rotação do celular travada a tela continua em pé: o volante é desenhado deitado assim mesmo.
+      this.root.classList.toggle('side', portrait && this.tilt);
       this.request();
     }
     tip(show) {
@@ -138,11 +156,15 @@
     }
     lean(roll) {
       this.tiltAt = performance.now();
+      // Passou um segundo virado quase 90°: não é curva, a pessoa deitou (ou levantou) o celular. O centro vai junto.
+      if (Math.abs(wrap(roll - this.turn)) < 75) this.farAt = this.tiltAt;
+      else if (this.tiltAt - this.farAt > 1000) { this.turn = wrap(this.turn + 90 * Math.sign(wrap(roll - this.turn))); this.farAt = this.tiltAt; }
+      roll = wrap(roll - this.turn);
       this.steer = tiltSteer(roll);
       if (this.wheel) this.wheel.style.transform = `rotate(${Math.max(-70, Math.min(70, Math.round(roll)))}deg)`;
       this.request();
     }
-    recenter() { if (this.tilt && !this.dead) window.MotionSensor.center(); }
+    recenter() { if (this.tilt && !this.dead) { this.turn = 0; window.MotionSensor.center(); } }
     // Durante a contagem a pessoa ainda está ajeitando o celular: cada número recentra o volante.
     countdown(n) { if (n !== this.lastCount) { this.lastCount = n; this.recenter(); } }
     move(e) {
@@ -213,7 +235,7 @@
       this.previous = { ...priv };
     }
     destroy() {
-      this.clear(); this.dead = true; if (this.unlisten) this.unlisten(); clearTimeout(this.leanT); clearTimeout(this.tipT); clearInterval(this.interval); clearTimeout(this.pending); this.abort.abort();
+      this.clear(); this.dead = true; if (this.unlisten) this.unlisten(); clearTimeout(this.tipT); clearInterval(this.interval); clearTimeout(this.pending); this.abort.abort();
       for (const query of [this.coarse, this.landscape]) if (!query.removeEventListener && query.removeListener) query.removeListener(this.onOrientation);
       if (this.locked && screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
     }
@@ -228,7 +250,7 @@
       <div class="ks-block"><h3 class="ks-title">Rivais da CPU <small>entram nas vagas livres</small></h3><div class="ks-chips four">${[0, 1, 2, 3].map(n => chip('kart-cpus', n, n ? String(n) : 'Sem', g.cpuCount === n)).join('')}</div>
       ${g.cpuCount ? `<div class="ks-chips three">${levels.map((name, i) => chip('kart-level', i, c.esc(name), g.cpuLevel === i)).join('')}</div>` : ''}</div>`;
   }
-  const tiltBlock = () => `<div class="ks-block"><h3 class="ks-title">Direção</h3><button class="ks-switch ${tilt.want ? 'on' : ''}" data-a="kart-tilt" role="switch" aria-checked="${tilt.want}"><span class="ks-knob" aria-hidden="true"></span><b>Volante: inclinar o celular</b></button><p class="ks-tilt ${tilt.state === 'denied' || tilt.state === 'none' ? 'bad' : ''}" role="status">${tilt.want && tilt.state === 'off' ? 'O sensor liga quando você tocar em ESTOU PRONTO.' : TILT_TEXT[tilt.state]}</p></div>
+  const tiltBlock = () => `<div class="ks-block"><h3 class="ks-title">Direção</h3><button class="ks-switch ${tilt.want ? 'on' : ''}" data-a="kart-tilt" role="switch" aria-checked="${tilt.want}"><span class="ks-knob" aria-hidden="true"></span><b>Volante: girar o celular deitado</b></button><p class="ks-tilt ${tilt.state === 'denied' || tilt.state === 'none' ? 'bad' : ''}" role="status">${tilt.want && tilt.state === 'off' ? 'Deite o celular e gire para fazer a curva. O sensor liga quando você tocar em ESTOU PRONTO.' : TILT_TEXT[tilt.state]}</p></div>
   `;
   function setup(c) {
     const g = c.G, p = mine(c), host = c.you.pid === g.hostPid;
@@ -250,7 +272,7 @@
     const p = mine(c);
     const pad = window.KartGamepad ? window.KartGamepad.html({ player: portrait(p.driver, p.color) + face(c, p, 22) + c.esc(p.name), tilt: tilting() }) : '<p>Carregando controle…</p>';
     return `<section class="kart-controller kart-ui${tilting() ? ' tilt' : ''}" id="kart-controller" aria-label="Controle do kart" style="--player-color:${c.esc(p.color)}">
-      <div class="kart-tip" hidden role="status"><span class="kart-tip-phone" aria-hidden="true"></span>${tilting() ? '<b>Em pé ou deitado: vire como um volante</b><small>Torto? Toque em CENTRALIZAR. Toque aqui para fechar.</small>' : '<b>Dica: deitado fica mais confortável</b><small>Mas dá para jogar assim mesmo. Toque para fechar.</small>'}</div>
+      <div class="kart-tip" hidden role="status"><span class="kart-tip-phone" aria-hidden="true"></span>${tilting() ? '<b>Deite o celular e gire como um volante</b><small>Ficou torto? Toque em CENTRALIZAR.</small>' : '<b>Dica: deitado fica mais confortável</b><small>Mas dá para jogar assim mesmo. Toque para fechar.</small>'}</div>
       <div class="kart-conn" hidden role="alert"><h2>Conexão perdida</h2><p>Reconectando…</p></div>
       ${pad}
     </section>`;
@@ -301,9 +323,12 @@
     },
     act(a, el, c) {
       const actions = { 'kart-ready':'kart-ready', 'kart-start':'kart-start', 'kart-again':'kart-again', 'kart-seat':'kart-seat' };
-      if (a === 'kart-tilt') { if (tilt.want) { tilt.want = false; tilt.state = 'off'; store.set(false); } else askTilt(); if (A.redraw) A.redraw(); return; }
+      if (a === 'kart-tilt') { if (tilt.want) { tilt.want = false; tilt.state = 'off'; store.set(false); } else { store.set(true); askTilt(); } if (A.redraw) A.redraw(); return; }
       // Preferência guardada de outra vez: o sensor precisa de um toque, e este serve.
-      if ((a === 'kart-ready' || a === 'kart-start' || a === 'kart-again') && tilt.want && tilt.state === 'off') askTilt();
+      if (a === 'kart-ready' || a === 'kart-start' || a === 'kart-again') {
+        if (tilt.want && tilt.state === 'off') askTilt();
+        if (tilt.want) immersive();
+      }
       if (actions[a]) return c.send({ t: actions[a] });
       if (a === 'kart-track') c.send({ t:'kart-track', id:el.dataset.value });
       if (a === 'kart-cpus') c.send({ t:'kart-cpus', n:Number(el.dataset.value) });

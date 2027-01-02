@@ -4,10 +4,14 @@
   var COL = { dura: ['#2f7fd1', '#1d5fa8', '#8fd3ff'], saibro: ['#d9703a', '#b4552a', '#ffd9a8'], grama: ['#3fae5a', '#2f8f49', '#a8e6ff'], parede: ['#7c6bd6', '#5b4bb0', '#ffd0e6'] };
   function court(K, S) {
     var c = COL[S.lv] || COL.dura, W = S.W, w = 0.09, L = '#fff', i, x;
-    K.sky(c[2], '#fff'); K.ground(c[1]);
+    K.sky(c[2], '#fff'); K.ground(K.three ? '#4fa564' : c[1]);
     // arquibancada do fundo
     for (i = 0; i < 3; i++) K.box(0, i * 0.9, 19 + i * 1.6, 44, 0.9, 1.6, i % 2 ? '#3a3a55' : '#2b2b45', { stroke: null, top: '#4a4a68' });
-    for (i = 0; i < 66; i++) { x = -20 + (i % 22) * 1.9 + (i * 7 % 5) * 0.12; var row = Math.floor(i / 22), q = K.p(x, 1.35 + row * 0.9 + Math.abs(Math.sin(K.time * (S.st === 'dead' ? 9 : 1.6) + i)) * (S.st === 'dead' ? 0.35 : 0.05), 19 + row * 1.6 - 0.5); K.ctx.fillStyle = ['#ffce1f', '#f0443a', '#35d07f', '#3db4f2', '#ff7ab8', '#fff'][i * 5 % 6]; K.ctx.beginPath(); K.ctx.arc(q.x, q.y, 0.33 * q.s, 0, 6.3); K.ctx.fill(); }
+    if (K.three) {
+      K.crowd({ n: 24, rows: 3, x0: -20.5, x1: 21, z0: 18.8, bz: 1.6, y: 0.9, up: 0.9, jump: S.st === 'dead' ? 0.5 : 0.07 });
+      for (i = -1; i < 2; i += 2) { K.box(i * (W + 6.2), 0, 2, 2.4, 1, 26, '#3a3a55', { top: '#4a4a68' }); K.crowd({ n: 15, rows: 1, x0: i * (W + 6.2), x1: i * (W + 6.2), z0: -9, z1: 15, y: 1, jump: S.st === 'dead' ? 0.5 : 0.07, seed: i + 3 }); K.cloud(i * 26, 15, 60, 2.2); K.tree(i * 25, 0, 27, 2.6); K.tree(i * 31, 0, 24, 2.2, '#3fae5a'); }
+      K.box(0, 0, 17.6, 2 * W + 7, 1.15, 0.3, c[0], { top: '#fff' });
+    } else for (i = 0; i < 66; i++) { x = -20 + (i % 22) * 1.9 + (i * 7 % 5) * 0.12; var row = Math.floor(i / 22), q = K.p(x, 1.35 + row * 0.9 + Math.abs(Math.sin(K.time * (S.st === 'dead' ? 9 : 1.6) + i)) * (S.st === 'dead' ? 0.35 : 0.05), 19 + row * 1.6 - 0.5); K.ctx.fillStyle = ['#ffce1f', '#f0443a', '#35d07f', '#3db4f2', '#ff7ab8', '#fff'][i * 5 % 6]; K.ctx.beginPath(); K.ctx.arc(q.x, q.y, 0.33 * q.s, 0, 6.3); K.ctx.fill(); }
     K.floor(-W - 3, -16, W + 3, 16, c[1]); K.floor(-W, -11.9, W, S.wall ? 6 : 11.9, c[0]);
     K.floor(-W, -11.9 - w, W, -11.9 + w, L); K.floor(-W - w, -11.9, -W + w, S.wall ? 6 : 11.9, L); K.floor(W - w, -11.9, W + w, S.wall ? 6 : 11.9, L);
     if (S.wall) return;

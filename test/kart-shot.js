@@ -64,7 +64,7 @@ const GYRO = `window.__roll=0;setInterval(()=>{window.dispatchEvent(Object.assig
   const port = await freePort(), dbg = await freePort(), land = has('land');
   const srv = spawn(process.execPath, ['server.js'], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, PORT: String(port), STATE_FILE: path.join(tmp, 's.json'), NO_LAN: '1', STATS_KEY: 'x' }, stdio: ['ignore', 'pipe', 'pipe'] });
   kids.push(srv); let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => { log += d; errors.push('servidor: ' + d); });
-  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + dbg, '--user-data-dir=' + path.join(tmp, 'chrome'), '--no-first-run', '--mute-audio', '--disable-gpu', '--disable-3d-apis', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + dbg, '--user-data-dir=' + path.join(tmp, 'chrome'), '--no-first-run', '--mute-audio', ...(arg('v2') === '0' ? ['--disable-gpu', '--disable-3d-apis'] : ['--use-angle=metal', '--ignore-gpu-blocklist']), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
   kids.push(chrome);
   await until(() => log.includes('ARCADE DA CASA'), 'servidor');
   const cdp = await openCdp(dbg), base = `http://localhost:${port}`;
@@ -88,9 +88,9 @@ const GYRO = `window.__roll=0;setInterval(()=>{window.dispatchEvent(Object.assig
   await say({ t: 'kart-mode', mode }); if (arg('track')) await say({ t: 'kart-track', id: arg('track') });
   if (cpus >= 0) await say({ t: 'kart-cpus', n: cpus }); await say({ t: 'kart-level', n: level });
   await sleep(has('nosetup') ? 300 : 5200);
-  if (has('tilt')) { await ph.tap('[data-a="kart-tilt"]'); await sleep(400); }
+  if (!has('tilt')) { await ph.tap('[data-a="kart-tilt"]'); await sleep(200); }   // o volante já vem ligado
   if (!has('nosetup')) { await tv.shot(`${mode}-setup-tv.jpg`); if (!has('nophone')) await ph.shot(`${mode}-setup-cel.jpg`); }
-  await say({ t: 'kart-ready' }); for (const f of fakes) f.send(JSON.stringify({ t: 'kart-ready' })); await sleep(300);
+  if (has('tilt')) { await ph.tap('[data-a="kart-ready"]'); await sleep(400); } else await say({ t: 'kart-ready' }); for (const f of fakes) f.send(JSON.stringify({ t: 'kart-ready' })); await sleep(300);
   // o piloto automático manda pelo celular da Ana; sem ele, vale o controle de verdade (só no --tilt)
   if (!has('tilt')) await ph.ev(`(()=>{const s=ARCADE.send;ARCADE.send=function(m){if(m&&m.t==='input'&&!m.__bot)return;return s.apply(this,arguments)}})()`);
   await say({ t: 'kart-start' });

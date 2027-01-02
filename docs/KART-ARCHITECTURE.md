@@ -10,7 +10,7 @@ Arcade is plain JavaScript: Node HTTP, `ws`, `qrcode`, and server-rendered state
 
 ## Data flow
 
-Phone held controls → existing authenticated room socket → game input → fixed-step server simulation → game snapshots → one TV Canvas 2D pseudo-3D renderer with one chase camera per player. Phones never load the renderer.
+Phone held controls → existing authenticated room socket → game input → fixed-step server simulation → game snapshots → one TV renderer with one chase camera per player: ink-style WebGL (`shared/kart/render3d.js`, see `MOTOR-3D.md`) when the machine can take it, else Canvas 2D pseudo-3D. Both must keep working. Phones never load the renderer.
 
 No new runtime dependency and no WebGL: the TV draws with Canvas 2D only, so the game runs on Smart TV browsers that have weak or no WebGL (the living-room TV is a 2016 Samsung, Chrome 47). All sprites and textures are painted on offscreen canvases at load time; no image files or fonts are served (the CSP allows only same-origin assets). Custom analytic vehicle physics keeps steering and drift easy to tune without a full rigid-body vehicle stack.
 

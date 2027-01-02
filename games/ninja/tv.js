@@ -104,16 +104,17 @@
   // ---------- campo de frutas ----------
   function field(K, S) {
     var c = K.ctx, i, j, f, k, r, x, y, p, A, col, h, a, arrows = [];
-    drawSplats(K); drawPieces(K);
+    drawSplats(K); if (K.three) { pieces3(K); fruits3(K, S); } else drawPieces(K);
     for (i = 0; i < S.fr.length; i++) {
       f = S.fr[i]; k = KS[f.k]; r = FR[k][3] * K.u; x = K.ux(f.x); y = K.uy(f.y);
+      if (K.three && f.d < 0) continue;
       if (k === 'gigante') { GK = Math.max(0, GK - K.dt * 6); put(K, whole(K, k), x, y, Math.sin(K.time * 2) * .08 + Math.sin(K.time * 60) * GK * .05, 1 + GK * .06); K.meter(x - 130, y + r + 14, 260, 26, f.hp / (9 + S.ps.length * 7), '#35d07f'); K.text('CORTE SEM PARAR!', x, y - r - 26, 40, '#fff', 'center', INK); continue; }
       if (k === 'bomba') { a = Math.sin(K.time * 14); circle(c, x, y, r * (1.35 + a * .08), null, a > 0 ? '#f0443a' : '#fff', 6); put(K, whole(K, k), x, y, Math.sin(K.time * 3 + f.id) * .3); K.spawn({ kind: 'dot', x: f.x + .55, y: f.y + .7, z: 0, vx: Math.random() - .5, vy: Math.random() * 2, vz: 0, life: .25, size: .12, color: Math.random() > .5 ? '#ffce1f' : '#ff8a3d', g: 2 }); continue; }
       if (k === 'ouro') { c.save(); c.translate(x, y); c.rotate(K.time * 1.5); c.fillStyle = 'rgba(255,246,184,.6)'; for (j = 0; j < 8; j++) { c.rotate(PI / 4); c.beginPath(); c.moveTo(-r * .25, 0); c.lineTo(0, -r * 2); c.lineTo(r * .25, 0); c.fill(); } c.restore(); put(K, whole(K, k), x, y, Math.sin(K.time * 4) * .15); continue; }
-      if (f.d >= 0) { circle(c, x, y, r * (k === 'melancia' ? 1.1 : 1.55) , 'rgba(15,15,20,.35)'); put(K, whole(K, k), x, y, 0, .86 / FR[k][3]); a = [0, -PI / 2, PI, PI / 2][f.d]; h = (K.time * 1.6 + f.id * .3) % 1 * .16 * K.u; arrows.push([x + Math.cos(a) * h, y + Math.sin(a) * h, a]); continue; }
+      if (f.d >= 0) { if (!K.three) { circle(c, x, y, r * (k === 'melancia' ? 1.1 : 1.55) , 'rgba(15,15,20,.35)'); put(K, whole(K, k), x, y, 0, .86 / FR[k][3]); } a = [0, -PI / 2, PI, PI / 2][f.d]; h = (K.time * 1.6 + f.id * .3) % 1 * .16 * K.u; arrows.push([x + Math.cos(a) * h, y + Math.sin(a) * h, a]); continue; }
       put(K, whole(K, k), x, y, (K.time * (f.id % 2 ? 1.3 : -1.1) + f.id) % 6.283);
     }
-    drawSlashes(K);
+    for (i = 0; i < late.length; i++) late[i](); drawSlashes(K);
     for (i = 0; i < S.ps.length; i++) {
       p = S.ps[i]; col = K.color(p.id); A = AN[p.id] || (AN[p.id] = { h: [] }); if (!A.h) A.h = []; A.h.push([K.ux(p.x), K.uy(p.y)]); if (A.h.length > 11) A.h.shift(); h = A.h;
       c.lineCap = 'round'; for (j = 1; j < h.length; j++) { c.strokeStyle = INK; c.lineWidth = j * 1.6 + 5; c.beginPath(); c.moveTo(h[j - 1][0], h[j - 1][1]); c.lineTo(h[j][0], h[j][1]); c.stroke(); } for (j = 1; j < h.length; j++) { c.strokeStyle = j > 7 ? '#fff' : col; c.lineWidth = j * 1.6; c.beginPath(); c.moveTo(h[j - 1][0], h[j - 1][1]); c.lineTo(h[j][0], h[j][1]); c.stroke(); }
@@ -179,17 +180,138 @@
     if (b.op) return ['AGORA! ATAQUE!', '#35d07f']; if (b.h) return b.hor ? ['ESPADA DEITADA: ATAQUE DE LADO', '#fff'] : ['ESPADA EM PÉ: ATAQUE DE CIMA', '#fff']; return ['ESTÁ ABERTO: ATAQUE!', '#35d07f'];
   }
   function duel(K, S) {
-    var i, D, z = S.duels.length > 1 ? 1.12 : 1.42, t; water(K, S);
-    for (i = 0; i < S.ps.length; i++) ninja(K, S, S.ps[i], z);
+    var i, D, z = S.duels.length > 1 ? 1.12 : 1.42, t; if (!K.three) water(K, S);
+    for (i = 0; i < S.ps.length; i++) (K.three ? ninja3 : ninja)(K, S, S.ps[i], z); for (i = 0; i < late.length; i++) late[i]();
     drawSlashes(K); drawPops(K);
     for (i = 0; i < S.duels.length; i++) { D = S.duels[i]; if (S.duels.length > 1) { K.tag(K.seat(D.a).name + ' × ' + K.seat(D.b).name, K.ux(D.cx), K.H * .93, 26, '#fff'); if (D.ph === 'over') K.tag(K.seat(D.win).name + ' ganhou!', K.ux(D.cx), K.H * .4, 34, K.color(D.win)); } }
     if (S.wait >= 0) K.tag('Próximo: ' + K.seat(S.wait).name, K.W - 24, K.H * .2, 26, K.color(S.wait), 'right');
     t = coach(S); if (t) K.tag(t[0], K.W / 2, K.H * .93, 34, t[1]);
   }
 
+  // ---------- 3D (K.three): frutas, cenário e duelo em sólidos ----------
+  var late = [];   // letras e barras: por último, por cima dos sólidos
+  function mul3(v, k) { return [v[0] * k, v[1] * k, v[2] * k]; }
+  // base girada: a = giro na tela (anti-horário), t = tombo para a frente, s = giro no próprio eixo
+  function base(x, y, z, r, a, t, s) {
+    var ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(t), st = Math.sin(t), X = [ca, sa, 0], Y = [-sa * ct, ca * ct, st], Z = [sa * st, -ca * st, ct], cs = Math.cos(s || 0), ss = Math.sin(s || 0);
+    var B = { c: [x, y, z], r: r, X: [X[0] * cs + Z[0] * ss, X[1] * cs + Z[1] * ss, X[2] * cs + Z[2] * ss], Y: Y, Z: [Z[0] * cs - X[0] * ss, Z[1] * cs - X[1] * ss, Z[2] * cs - X[2] * ss] };
+    B.p = function (u, v, w) { var i, o = []; for (i = 0; i < 3; i++) o.push(B.c[i] + (B.X[i] * u + B.Y[i] * v + B.Z[i] * w) * r); return o; };
+    return B;
+  }
+  function egg3(K, B, m, u, v, w, sx, sy, sz, col, o) { K.solid(m, B.p(u, v, w), mul3(B.X, sx * B.r), mul3(B.Y, sy * B.r), mul3(B.Z, sz * B.r), col, o); }
+  function dot3(K, B, lon, lat, R, s, col) { var k = Math.cos(lat) * R; K.solid('dot', B.p(Math.sin(lon) * k, Math.sin(lat) * R, Math.cos(lon) * k), mul3(B.X, s * B.r), mul3(B.Y, s * B.r), mul3(B.Z, s * B.r), col, { ink: false, edge: false }); }
+  function leaf3(K, B, v, a, up, l, col) {   // folha saindo do topo, para o lado a
+    var i, s = Math.sin(a), c = Math.cos(a), h = Math.cos(up), e = Math.sin(up), D = [], N = [], W = []; for (i = 0; i < 3; i++) { D.push((B.X[i] * s + B.Z[i] * c) * h + B.Y[i] * e); N.push(B.Y[i] * h - (B.X[i] * s + B.Z[i] * c) * e); W.push(B.X[i] * c - B.Z[i] * s); }
+    i = B.p(0, v, 0); l *= B.r; K.solid('ball', [i[0] + D[0] * l * 0.5, i[1] + D[1] * l * 0.5, i[2] + D[2] * l * 0.5], mul3(D, l * 0.55), mul3(N, l * 0.08), mul3(W, l * 0.24), col || '#35d07f');
+  }
+  function fruit3(K, k, x, y, z, r, a, t, s) {
+    var f = FR[k], B, i, im, big = r > 1.5; k = k === 'gigante' ? 'melancia' : k; B = base(x, y, z, r, a, t, s);
+    if (k === 'maca') { egg3(K, B, 'ball', 0, 0, 0, 1.02, 0.94, 1.02, f[0]); egg3(K, B, 'dot', 0, 0.9, 0, 0.3, 0.05, 0.3, '#b92c26', { ink: false, edge: false }); K.rod(B.p(0, 0.85, 0), B.p(0.12, 1.28, 0), r * 0.07, f[2]); leaf3(K, B, 1.05, 1.4, 0.35, 0.75); }
+    else if (k === 'laranja') { egg3(K, B, 'ball', 0, 0, 0, 1, 1, 1, f[0]); for (i = 0; i < 9; i++) dot3(K, B, i * 2.4, -0.9 + i * 0.2, 0.97, 0.06, '#d96a20'); egg3(K, B, 'dot', 0, 0.97, 0, 0.16, 0.08, 0.16, '#23804a'); leaf3(K, B, 0.98, 0.6, 0.3, 0.7); }
+    else if (k === 'kiwi') { egg3(K, B, 'ball', 0, 0, 0, 0.94, 1.12, 0.94, f[0]); egg3(K, B, 'dot', 0, 1.08, 0, 0.17, 0.1, 0.17, '#5e3d20'); egg3(K, B, 'dot', 0, -1.1, 0, 0.12, 0.07, 0.12, '#5e3d20'); for (i = 0; i < 10; i++) dot3(K, B, i * 2.4, -0.9 + i * 0.19, 0.98, 0.045, '#7d5029'); }
+    else if (k === 'morango') { egg3(K, B, 'ball', 0, 0.2, 0, 0.98, 0.76, 0.98, f[0]); egg3(K, B, 'ball', 0, -0.2, 0, 0.78, 0.98, 0.78, f[0]); for (i = 0; i < 14; i++) { im = -0.65 + i * 0.085; dot3(K, B, i * 2.4, im, im > -0.1 ? 1 : 0.95, 0.065, '#ffe983'); } for (i = 0; i < 5; i++) leaf3(K, B, 0.88, i * 1.257, 0.05, 0.72); K.rod(B.p(0, 0.9, 0), B.p(0.05, 1.25, 0), r * 0.06, '#23804a'); }
+    else if (k === 'abacaxi') { egg3(K, B, 'ball', 0, 0, 0, 0.84, 1, 0.84, f[0]); for (i = 0; i < 22; i++) { im = -1.05 + Math.floor(i / 6) * 0.62; var q = Math.cos(im) * 0.83, u = i * 1.047 + Math.floor(i / 6) * 0.52; egg3(K, B, 'dot', Math.sin(u) * q, Math.sin(im) * 0.98, Math.cos(u) * q, 0.09, 0.09, 0.09, f[2], { ink: false, edge: false }); } for (i = 0; i < 6; i++) leaf3(K, B, 0.82, i * 1.047, 0.85, 0.85, i % 2 ? '#2fae62' : '#35d07f'); leaf3(K, B, 0.85, 0, 1.5, 1.05); }
+    else if (k === 'melancia') { egg3(K, B, 'ball', 0, 0, 0, 1, 1, 1, f[0]); for (i = 0; i < 4; i++) { u = i * PI / 4; q = [0, 1, 2].map(function (j) { return (B.X[j] * Math.cos(u) + B.Z[j] * Math.sin(u)) * r * 0.965; }); im = [0, 1, 2].map(function (j) { return (B.Z[j] * Math.cos(u) - B.X[j] * Math.sin(u)) * r * (big ? 1.5 : 1.7); }); K.solid('torus', B.c, q, mul3(B.Y, r * 0.965), im, '#1b7a42', { ink: false, edge: false }); } K.rod(B.p(0, 0.95, 0), B.p(0.1, 1.2, 0), r * 0.05, '#7a4a21'); }
+    else if (k === 'coco') { egg3(K, B, 'ball', 0, 0, 0, 1, 1, 1, f[0]); for (i = 0; i < 3; i++) dot3(K, B, i * 2.09, 1.15, 0.95, 0.13, INK); for (i = 0; i < 12; i++) dot3(K, B, i * 2.4, -1 + i * 0.16, 0.98, 0.05, '#6b4329'); }
+    else if (k === 'ouro') { egg3(K, B, 'ball', 0, 0, 0, 1, 0.96, 1, f[0]); im = K.label('50', INK); K.pic(im, [x, y, z - r * 1.01], r * 0.95 * im.width / im.height, r * 0.95); K.rod(B.p(0, 0.85, 0), B.p(0.12, 1.28, 0), r * 0.07, '#7a4a21'); leaf3(K, B, 1.05, 1.4, 0.35, 0.75); }
+    else { egg3(K, B, 'ball', 0, 0, 0, 1, 1, 1, '#34343f'); egg3(K, B, 'cyl', 0.5, 0.86, 0, 0.24, 0.3, 0.24, '#55555e'); K.tube(B.p(0.5, 1, 0), B.p(0.62, 1.25, 0), r * 0.06, '#e0a458'); K.tube(B.p(0.62, 1.25, 0), B.p(1, 1.2, 0), r * 0.06, '#e0a458'); K.solid('ball', B.p(1.05, 1.2, 0), [r * 0.16, 0, 0], [0, r * 0.16, 0], [0, 0, r * 0.16], '#ffce1f', { ink: false, flat: true }); egg3(K, B, 'dot', 0, 0, -0.86, 0.5, 0.5, 0.17, '#f0443a'); K.rod(B.p(-0.2, -0.2, -1.03), B.p(0.2, 0.2, -1.03), r * 0.07, '#ffffff', { ink: false }); K.rod(B.p(0.2, -0.2, -1.03), B.p(-0.2, 0.2, -1.03), r * 0.07, '#ffffff', { ink: false }); }
+  }
+  function half3(K, p, z) {   // meia fruta: casca embaixo, polpa na face reta
+    var f = FR[p.k], r = f[3], B = base(p.x * (14 + z) / 14, p.y * (14 + z) / 14, z, r * (14 + z) / 14, -p.a, -0.5 - p.t * (1.2 + Math.abs(p.w) * 0.35), p.a), i, no = { ink: false, edge: false, flat: true }, M = p.k === 'melancia' || p.k === 'gigante', b = r * (14 + z) / 14;
+    K.solid('dome', B.c, mul3(B.X, b), mul3(B.Y, -b), mul3(B.Z, b), f[0]);
+    egg3(K, B, 'cyl', 0, 0.015, 0, 0.95, 0.03, 0.95, M ? '#d9f7c4' : p.k === 'laranja' ? '#fff3cf' : f[1], no); if (M || p.k === 'laranja') egg3(K, B, 'cyl', 0, 0.035, 0, 0.84, 0.03, 0.84, f[1], no);
+    if (p.k === 'kiwi') egg3(K, B, 'cyl', 0, 0.035, 0, 0.3, 0.03, 0.3, '#f2ffd9', no); if (p.k === 'coco') egg3(K, B, 'cyl', 0, 0.035, 0, 0.62, 0.03, 0.62, '#d8f0f5', no);
+    if (p.k === 'laranja') for (i = 0; i < 4; i++) K.rod(B.p(Math.cos(i * PI / 4) * 0.82, 0.05, Math.sin(i * PI / 4) * 0.82), B.p(-Math.cos(i * PI / 4) * 0.82, 0.05, -Math.sin(i * PI / 4) * 0.82), b * 0.035, '#fff3cf', no);
+    if (M || p.k === 'kiwi' || p.k === 'maca') for (i = 0; i < (p.k === 'maca' ? 2 : 9); i++) egg3(K, B, 'dot', Math.cos(i * (p.k === 'maca' ? 3.14 : 0.7)) * (p.k === 'maca' ? 0.2 : 0.52), 0.06, Math.sin(i * (p.k === 'maca' ? 3.14 : 0.7)) * 0.52, 0.07, 0.04, 0.07, f[2], no);
+  }
+  function pieces3(K) { var i, p, q = []; for (i = 0; i < pieces.length; i++) { p = pieces[i]; p.t += K.dt; p.vy -= 10 * K.dt; p.x += p.vx * K.dt; p.y += p.vy * K.dt; p.a += p.w * K.dt; if (p.y > -6.5 && p.t < 3) { q.push(p); half3(K, p, p.k === 'gigante' ? 0 : -(i % 5) * 0.7); } } pieces = q; }
+  function fruits3(K, S) {
+    var i, j, f, k, r, x, y, z, m, a, no = { ink: false, edge: false, flat: true };
+    for (i = 0; i < S.fr.length; i++) (function (f) {
+      k = KS[f.k]; z = k === 'gigante' ? 0 : -(f.id % 6) * 0.8; m = (14 + z) / 14; r = FR[k][3] * m; x = f.x * m; y = f.y * m;   // z diferente para não se atravessarem, no mesmo lugar da tela
+      if (k === 'gigante') { GK = Math.max(0, GK - K.dt * 6); fruit3(K, k, x, y, z, r * (1 + GK * 0.06), Math.sin(K.time * 2) * 0.08 + Math.sin(K.time * 60) * GK * 0.05, -0.25, K.time * 0.7); late.push(function () { var q = FR[k = 'gigante'][3] * K.u, X = K.ux(f.x), Y = K.uy(f.y); K.meter(X - 130, Y + q + 14, 260, 26, f.hp / (9 + S.ps.length * 7), '#35d07f'); K.text('CORTE SEM PARAR!', X, Y - q - 26, 40, '#fff', 'center', INK); }); return; }
+      if (k === 'bomba') { a = Math.sin(K.time * 14); K.torus([x, y, z + r * 0.4], r * (1.38 + a * 0.08), a > 0 ? '#f0443a' : '#ffffff', [0, 0, 1]); fruit3(K, k, x, y, z, r, -Math.sin(K.time * 3 + f.id) * 0.3, Math.sin(K.time * 2 + f.id) * 0.15, 0); K.spawn({ kind: 'dot', x: f.x + 0.6, y: f.y + 0.75, z: z, vx: Math.random() - 0.5, vy: Math.random() * 2, vz: 0, life: 0.25, size: 0.12, color: Math.random() > 0.5 ? '#ffce1f' : '#ff8a3d', g: 2 }); return; }
+      if (k === 'ouro') { for (j = 0; j < 8; j++) { a = j * PI / 4 - K.time * 1.5; K.cone([x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, z + r * 0.5], [x + Math.cos(a) * r * 1.95, y + Math.sin(a) * r * 1.95, z + r * 0.5], r * 0.24, '#fff6b8', no); } fruit3(K, k, x, y, z, r, -Math.sin(K.time * 4) * 0.15, 0, 0); return; }
+      if (f.d >= 0) { K.disc(x, y, z + r * 1.1, r * (k === 'melancia' ? 1.1 : 1.55) * 1.05, 'rgba(15,15,20,.35)', null, 'z'); fruit3(K, k, x, y, z, 0.86 * m, 0, -0.15, K.time * 0.8 + f.id); return; }
+      a = K.time * (f.id % 2 ? 1.3 : -1.1) + f.id; fruit3(K, k, x, y, z, r, -a, Math.sin(K.time * 1.7 + f.id * 2) * 0.7, K.time * 1.5 + f.id);
+    })(S.fr[i]);
+  }
+
+  function dojo(K) {
+    var i, j, x, w, no = { ink: false }, Z = 8.6, p, a, W2 = '#8f5238';
+    K.box(0, -7, 9, 40, 16, 0.4, '#7a4530', { stroke: null });
+    for (i = -1; i < 2; i++) {   // painéis de papel com moldura de verdade
+      w = 7.1; x = i * 7.9; K.poly([[x - w / 2, -3.2, Z], [x + w / 2, -3.2, Z], [x + w / 2, 4.9, Z], [x - w / 2, 4.9, Z]], '#f6e5bd', null);
+      for (j = 1; j < 5; j++) if (i || j < 2 || j > 3) K.rbox(x - w / 2 + j * w / 5, 0.85, Z - 0.08, 0.1, 8.1, 0.12, 0, '#c79a63'); for (j = 1; j < 5; j++) if (i || j === 1 || j === 4) K.rbox(x, -3.2 + j * 1.62, Z - 0.08, w, 0.1, 0.12, 0, '#c79a63');
+      K.rbox(x - w / 2, 0.85, Z - 0.15, 0.24, 8.3, 0.3, 0, '#5e3222'); K.rbox(x + w / 2, 0.85, Z - 0.15, 0.24, 8.3, 0.3, 0, '#5e3222'); K.rbox(x, 4.95, Z - 0.15, w + 0.24, 0.26, 0.3, 0, '#5e3222'); K.rbox(x, -3.2, Z - 0.15, w + 0.24, 0.3, 0.3, 0, '#5e3222');
+    }
+    K.disc(0, 0.85, Z - 0.3, 3.2, '#ffb45e', null, 'z'); K.solid('ball', [0, 1.3, Z - 0.3], [1.35, 0, 0], [0, 1.35, 0], [0, 0, 0.25], '#f0443a');   // janela redonda: sol e montanhas
+    p = [[-3.05, -0.1], [-1.2, 0.9], [-0.35, 0.2], [0.9, 1.25], [3.1, 0]]; for (i = 0; i <= 10; i++) { a = -0.27 - i * (PI - 0.54) / 10; p.push([Math.cos(a) * 3.2, 0.85 + Math.sin(a) * 3.2]); } K.poly(p.map(function (q) { return [q[0], q[1], Z - 0.6]; }), '#8c4a7a', INK, 2);
+    K.solid('torus', [0, 0.85, Z - 0.5], [3.25, 0, 0], [0, 3.25, 0], [0, 0, 3.6], '#5e3222');
+    K.box(0, -5.5, 5.7, 40, 1.9, 6.6, '#a8653e', { top: '#c07c4c', stroke: null }); for (i = -9; i < 10; i++) K.path([[i * 1.5, -3.59, 2.4], [i * 1.5, -3.59, 8.5]], 'rgba(60,24,24,.45)', 0.05); K.rbox(0, -3.62, 2.42, 40, 0.3, 0.16, 0, '#7a4530');   // tablado
+    for (i = -1; i < 2; i += 2) { K.box(i * 9.3, -3.6, 5.5, 0.9, 11, 0.9, W2, no); K.box(i * 9.3, -3.6, 5.5, 1.2, 0.5, 1.2, '#5e3222', no); }
+    K.box(0, 5.1, 5, 40, 0.7, 0.8, W2, no);
+    for (i = 0; i < 4; i++) { x = [-6.6, -3.9, 3.9, 6.6][i]; a = Math.sin(K.time * 1.2 + i) * 0.1; w = i % 3 ? 4 : 3.3; K.rod([x, 5.2, 5], [x + a * 0.6, w + 0.7, 5], 0.03, INK, { ink: false }); K.egg(x + a, w, 5, 0.55, 0.62, 0.55, i % 2 ? '#ff8a3d' : '#f0443a'); K.cyl(x + a * 0.9, w + 0.52, 5, 0.26, 0.16, '#26262f'); K.cyl(x + a * 1.1, w - 0.68, 5, 0.26, 0.16, '#26262f'); K.rod([x + a * 1.1, w - 0.68, 5], [x + a * 1.4, w - 1.1, 5], 0.05, '#ffce1f'); }
+    for (i = -1; i < 2; i += 2) K.rod([6.9 + i * 1.15, -3.6, 6], [6.9 + i * 1.15, -0.5, 6], 0.11, '#5e3222'); K.rod([5.4, -0.5, 6], [8.4, -0.5, 6], 0.13, '#5e3222'); K.solid('cyl', [6.9, -1.9, 6], [0.92, 0, 0], [0, 0, 0.16], [0, 0.92, 0], '#ffce1f'); K.solid('dot', [6.9, -1.9, 5.9], [0.3, 0, 0], [0, 0.3, 0], [0, 0, 0.16], '#e0a51f');   // gongo
+    K.solid('cyl', [-6.9, -2.45, 6], [1.05, 0, 0], [0, 0, 1.3], [0, 1.05, 0], '#f0443a'); K.solid('cyl', [-6.9, -2.45, 5.32], [0.92, 0, 0], [0, 0, 0.1], [0, 0.92, 0], '#fff3cf'); K.rod([-7.9, -3.6, 5.6], [-7.3, -2.9, 5.6], 0.12, '#5e3222'); K.rod([-5.9, -3.6, 5.6], [-6.5, -2.9, 5.6], 0.12, '#5e3222');   // tambor
+  }
+  function bamboo(K) {
+    var i, j, n, x, y, z, r, k, c, a; K.solid('ball', [6.6, 3.4, 20], [3.2, 0, 0], [0, 3.2, 0], [0, 0, 0.6], '#e9f5b8', { edge: false });
+    for (j = 0; j < 3; j++) { n = 11 + j; z = [15, 9, 4][j]; k = 8.6 * (14 + z) / 14; r = [0.24, 0.27, 0.27][j]; c = ['#27805f', '#2f9468', '#45b87a'][j];
+      for (i = 0; i < n; i++) { x = -k + 2 * k * (i + 0.5 + (i * 7 % 5) * 0.08) / n; if (j === 2 && Math.abs(x) < k * 0.62) continue; a = Math.sin(K.time * 0.6 + i + j) * 0.12; K.rod([x, -9, z + i % 3 * 0.5], [x + a, 10, z + i % 3 * 0.5], r, c, { ink: j > 0 }); for (y = -5 + (i * 37 % 20) / 10; y < 9; y += j ? 2.1 : 4.2) K.cyl(x + a * (y + 9) / 19, y, z + i % 3 * 0.5, r * 1.2, 0.12, j ? '#1f6b4a' : '#1f6b52'); if (j) for (y = -1 + i * 53 % 4; y < 7; y += 4) { k = i % 2 ? 1 : -1; K.solid('ball', [x + k * 0.75, y + 0.25, z - 0.1], [0.6, 0.25 * k, 0], [-0.06 * k, 0.14, 0], [0, 0, 0.1], '#6fd68f'); k = 8.6 * (14 + z) / 14; } } }
+    for (i = 0; i < 12; i++) K.dome(-13 + i * 2.35, -5.6, 3.6 + i % 2, 1.9, 2.1 + i % 3 * 0.35, i % 2 ? '#1c5c47' : '#174f3d');
+  }
+  function burst3(K) {
+    var i, j, a; for (i = 0; i < 14; i++) { a = i / 14 * PI * 2 + 0.1 + K.time * 0.03; K.cone([Math.cos(a) * 22, -0.4 + Math.sin(a) * 22, 9], [0, -0.4, 15], 2.5, i % 2 ? '#ff9f55' : '#ffab63', { ink: false, edge: false, flat: true }); }
+    for (j = 0; j < 4; j++) for (i = 0; i < 20; i++) K.solid('dot', [-11.5 + i * 1.2 + j % 2 * 0.6, -5.75 + j * 0.56, 3.2 + j * 0.9], [0.52 - j * 0.1, 0, 0], [0, 0.52 - j * 0.1, 0], [0, 0, 0.52 - j * 0.1], j % 2 ? '#ff6a4a' : '#f0443a', { ink: j < 2 });
+  }
+  function lake(K, S) {
+    var i, j, x, z, y = -2.95, k, D, hw, a, no = { ink: false };
+    K.solid('ball', [0, 3.2, 30], [5, 0, 0], [0, 5, 0], [0, 0, 1], '#f0443a', { edge: false });
+    for (i = 0; i < 7; i++) { x = [-21, -14, -7.5, 0.5, 7.5, 14.5, 21][i]; k = [4.4, 7.6, 4.8, 5.6, 4.3, 8.4, 5][i]; z = 19 + i % 2 * 3; K.cone([x, y - 0.5, z], [x, y + k, z], k * 0.85, i % 2 ? '#c2688f' : '#a85680'); if (k > 7) K.cone([x, y + k * 0.7, z - 0.02], [x, y + k * 1.02, z], k * 0.285, '#ffffff'); }
+    K.cloud(-9 + K.time * 0.05 % 4, 5.2, 24, 0.9, '#ffe9cf'); K.cloud(10 + K.time * 0.04 % 4, 6.2, 24, 1, '#ffe9cf');
+    K.floor(-40, -6, 40, 24, '#2386be', null, y); K.floor(-40, 10, 40, 24, '#3b9ccc', null, y);
+    for (i = 0; i < 26; i++) { z = -3 + i * 0.75; x = (i * 7.77 + K.time * (0.25 + (26 - i) * 0.02)) % 30 - 15; K.path([[x, y, z], [x + 0.5, y, z + 0.1], [x + 1, y, z]], 'rgba(255,255,255,.6)', 0.07); }
+    for (i = -1; i < 2; i += 2) { K.cyl(-8.2 + i * 1.25, y - 0.6, 6, 0.19, 4.4, '#f0443a'); K.cyl(-8.2 + i * 1.25, y - 0.1, 6, 0.27, 0.4, '#26262f'); } K.rbox(-8.2, y + 3, 6, 3.5, 0.24, 0.26, 0, '#f0443a'); K.rbox(-8.2, y + 3.95, 6, 4.3, 0.34, 0.5, 0, '#f0443a'); K.rbox(-8.2, y + 4.2, 6, 4.7, 0.2, 0.7, 0, '#26262f'); K.rbox(-8.2, y + 3.45, 6, 0.3, 0.7, 0.2, 0, '#ffce1f');
+    for (i = 0; i < S.duels.length; i++) {
+      D = S.duels[i]; hw = S.half + 26 / K.u; for (j = -1; j < 2; j++) for (z = -1; z < 2; z += 2) K.cyl(D.cx + j * hw * 0.8, -6, z * 0.85, 0.2, 4, '#7a4530');
+      for (j = 0; j < 12; j++) K.box(D.cx - hw + (j + 0.5) * hw / 6, DECK - 0.5, 0, hw / 6 - 0.03, 0.5, 2.5, j === 0 || j === 11 ? '#f0443a' : j % 2 ? '#e4b072' : '#d9a264', { side: j === 0 || j === 11 ? '#b8322a' : '#b87a3e' }); K.floor(D.cx - 0.05, -1.25, D.cx + 0.05, 1.25, '#ffffff', null, DECK + 0.01);
+      for (j = -1; j < 2; j += 2) { K.cyl(D.cx + j * hw * 0.97, DECK, 1.1, 0.1, 0.8, '#7a4530'); K.egg(D.cx + j * hw * 0.97, DECK + 1, 1.1, 0.22, 0.25, 0.22, '#ffce1f'); }
+    }
+  }
+  function ninja3(K, S, f, sc) {
+    var A = AN['d' + f.id] || (AN['d' + f.id] = { p: null, t: 0 }), T = poseOf(f), k, i, col = K.color(f.id), a, lean, bob = Math.sin(K.time * 5 + f.id * 2) * 0.03, fall = f.st === 'fall', ox = f.x, oy = DECK, rot = 0, cr, sr, hx, hy, h, e, img, px = K.ux(f.x + f.d * 0.06 * sc), py = K.uy(DECK) - 2.55 * K.u * sc, u = K.u * sc;
+    if (!A.p) A.p = T.slice(); k = 1 - Math.exp(-K.dt * (f.st === 'rec' ? 38 : f.st === 'wind' ? 20 : 24)); for (i = 0; i < 3; i++) A.p[i] += (T[i] - A.p[i]) * k; T = A.p;
+    lean = f.st === 'wind' ? -0.16 : f.st === 'rec' ? 0.22 : f.st === 'stun' ? -0.28 + Math.sin(K.time * 22) * 0.05 : 0; A.l = (A.l || 0) + (lean - (A.l || 0)) * k;
+    if (fall) { if (f.f > 1) return; ox -= f.d * f.f * 1.6 * sc; oy -= (-1.6 * f.f + 5.2 * f.f * f.f) * sc; rot = f.d * f.f * 5; } else K.shade(ox, 0, 0.62 * sc, 0.3, DECK + 0.01);
+    if (f.st === 'win') oy += Math.abs(Math.sin(K.time * 9)) * 0.3 * sc; cr = Math.cos(rot); sr = Math.sin(rot);
+    function V(x, y, z) { x *= f.d; y -= 1; return [ox + (x * cr - y * sr) * sc, oy + (1 + x * sr + y * cr) * sc, z * sc]; }
+    function P(a1, b, z) { return V(a1 + A.l * b * 0.55, b, z); }
+    function limb(p, q, w, cl) { K.tube(p, q, w * sc / 2, cl); }
+    hx = T[0] + A.l * T[1] * 0.55; hy = T[1] + bob; a = T[2] * PI / 180; h = [hx, hy]; function H(d, n, z) { return V(h[0] + Math.cos(a) * d - Math.sin(a) * n, h[1] + Math.sin(a) * d + Math.cos(a) * n, z); }
+    limb(P(0, 0.75, 0.12), V(-0.3, 0.12, 0.16), 0.24, '#2b2b45'); limb(P(0, 0.75, -0.12), V(0.32, 0.12, -0.16), 0.24, '#2b2b45'); limb(V(-0.34, 0.08, 0.16), V(-0.18, 0.08, 0.16), 0.17, '#1c1c26'); limb(V(0.3, 0.08, -0.16), V(0.48, 0.08, -0.16), 0.17, '#1c1c26');
+    limb(P(0, 0.78, 0), P(0.03, 1.22 + bob, 0), 0.54, col); K.rod(P(0, 0.76, 0), P(0, 0.9, 0), 0.285 * sc, '#26262f'); K.path([P(-0.14, 1.45, -0.24), P(0.06, 1.02, -0.3), P(0.2, 1.45, -0.24)], '#ffffff', 0.07 * sc);
+    limb(P(-0.02, 1.3, 0.3), H(-0.16, 0, 0), 0.17, col);
+    e = P(0.06, 1.8 + bob * 1.4, 0); k = 0.37 * sc; K.solid('ball', e, [k, 0, 0], [0, k, 0], [0, 0, k], col); img = K.faceCanvas(f.id); K.pic(img, [e[0], e[1] - k * 0.19, e[2] - k * 0.55], k * 2.7, k * 2.7, { roll: rot, near: k * 0.6 });
+    K.solid('cyl', [e[0], e[1] + k * 0.42, e[2]], [k * 0.98, 0, 0], [0, k * 0.34, 0], [0, 0, k * 0.98], '#f0443a');
+    for (i = 0; i < 2; i++) { a = a; K.path([P(-0.3, 1.94 + bob, 0.05), P(-0.58, 2 + Math.sin(K.time * 8 + i) * 0.08 - i * 0.08, 0.1), P(-0.88 + i * 0.14, 1.88 - i * 0.16 + Math.sin(K.time * 9 + i * 2) * 0.08, 0.12)], '#f0443a', 0.1 * sc); }
+    K.rod(H(-0.3, 0, -0.34), H(0.06, 0, -0.34), 0.055 * sc, '#26262f'); K.rod(H(0.06, 0, -0.34), H(0.13, 0, -0.34), 0.17 * sc, '#ffce1f');   // espada
+    e = f.h ? '#a8e6ff' : f.st === 'wind' && Math.sin(K.time * 40) > 0 ? '#ffce1f' : '#ffffff'; i = H(0.78, 0, -0.34); K.solid('box', i, mul3([f.d * (Math.cos(a) * cr) - Math.sin(a) * sr, Math.sin(a) * cr + f.d * Math.cos(a) * sr, 0], 1.3 * sc), mul3([-f.d * Math.sin(a) * cr - Math.cos(a) * sr, Math.cos(a) * cr - f.d * Math.sin(a) * sr, 0], 0.13 * sc), [0, 0, 0.05 * sc], e); K.cone(H(1.42, 0, -0.34), H(1.6, 0.04, -0.34), 0.065 * sc, e);
+    limb(P(0.14, 1.3, -0.3), H(0, 0, -0.34), 0.18, col); i = H(0, 0, -0.34); K.ball(i[0], i[1], i[2], 0.12 * sc, '#e0a878');
+    late.push(function () {
+      var c = K.ctx, j, y = K.uy(DECK); if (f.st === 'stun') for (j = 0; j < 3; j++) K.text('★', px + Math.cos(K.time * 6 + j * 2.1) * 0.42 * u, y - 2.32 * u + Math.sin(K.time * 6 + j * 2.1) * 0.1 * u, 0.3 * u, '#ffce1f', 'center', INK);
+      if (f.st === 'wind') { circle(c, px, py - 0.3 * u, 0.36 * u, '#f0443a', INK, 5); arrow(c, px, py - 0.3 * u, 0.17 * u, f.dir === 'v' ? PI / 2 : f.d > 0 ? 0 : PI, '#fff'); }
+      else if (f.h) { circle(c, px, py - 0.3 * u, 0.32 * u, '#3db4f2', INK, 5); c.lineWidth = 0.12 * u; c.lineCap = 'round'; c.strokeStyle = '#fff'; c.beginPath(); if (f.hor) { c.moveTo(px - 0.18 * u, py - 0.3 * u); c.lineTo(px + 0.18 * u, py - 0.3 * u); } else { c.moveTo(px, py - 0.48 * u); c.lineTo(px, py - 0.12 * u); } c.stroke(); }
+    });
+  }
+  function scene3(K, S) {
+    late = []; var i, lv = S.lv, n = { classico: ['#7a4530', '#5e3222'], direcao: ['#123f31', '#2c8a68'], frenesi: ['#ff8a3d', '#ff9f55'] }[lv] || ['#ff9a4a', '#ffdb9a']; i = K.ctx.createLinearGradient(0, 0, 0, K.H); i.addColorStop(0, n[0]); i.addColorStop(1, n[1]); K.ctx.fillStyle = i; K.ctx.fillRect(0, 0, K.W, K.H);
+    if (lv === 'classico') dojo(K); else if (lv === 'direcao') bamboo(K); else if (lv === 'frenesi') burst3(K); else if (S.duels) lake(K, S);
+  }
+
   var game = {
     title: 'Ninja das frutas', color: '#35d07f', bg: '#7a4530', lerp: ['x', 'y', 'f'], snap: 3, delay: .03,
-    draw: function (K, S) { K.ctx.drawImage(backdrop(K, S.lv), 0, 0); if (S.duels) duel(K, S); else field(K, S); },
+    draw: function (K, S) { if (K.three) scene3(K, S); else K.ctx.drawImage(backdrop(K, S.lv), 0, 0); if (S.duels) duel(K, S); else field(K, S); },
     fx: function (K, f, S) {
       var i, c, k, a, r, col = f.by >= 0 ? K.color(f.by) : '#fff', y;
       if (f.k === 'slash') { slashes.push({ x0: f.x0, y0: f.y0, x1: f.x1, y1: f.y1, c: col, t: 0 }); K.sfx('throw'); return; }

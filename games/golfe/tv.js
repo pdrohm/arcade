@@ -66,15 +66,16 @@
   function bounds(p) { var a = 1e9, b = 1e9, c = -1e9, d = -1e9, i; for (i = 0; i < p.length; i++) { a = Math.min(a, p[i][0]); b = Math.min(b, p[i][1]); c = Math.max(c, p[i][0]); d = Math.max(d, p[i][1]); } return [a, b, c, d]; }
   function course(K, S, H, P) {
     var i, j, s, p, n, hasWater = H.base === 'water', near = S.soft || S.ph !== 'aim';
-    K.ground(P[H.base === 'water' ? 'water' : 'rough']);
-    if (H.base !== 'water') tufts(K, H, P);
+    if (!K.three) { K.ground(P[H.base === 'water' ? 'water' : 'rough']); if (H.base !== 'water') tufts(K, H, P); }
     for (i = 0; i < H.shapes.length; i++) {
       s = H.shapes[i]; p = s.p;
       if (s.t === 'water') { hasWater = true; K.poly(flat(p), '#d9f2ff', null); K.poly(flat(p), P.water, INK, 2.5); continue; }
+      if (K.three && s.t === 'sand') { sand3(K, p, P); continue; }
       K.poly(flat(p), P[s.t], s.t === 'fair' || s.t === 'rough' ? null : 'rgba(15,15,20,.55)', s.t === 'green' ? 3 : 2);
       if (s.bands) { n = s.bands; for (j = 0; j < n - 1; j += 2) K.poly([[p[j][0], 0, p[j][1]], [p[j + 1][0], 0, p[j + 1][1]], [p[p.length - 2 - j][0], 0, p[p.length - 2 - j][1]], [p[p.length - 1 - j][0], 0, p[p.length - 1 - j][1]]], P.fair2); }
       if (s.t === 'tee') { K.cyl(-3, 0, 0.3, 0.14, 0.24, '#f0443a'); K.cyl(3, 0, 0.3, 0.14, 0.24, '#f0443a'); }
     }
+    if (K.three && H.base !== 'water') tufts3(K, H, P, ball(S));
     if (hasWater) waves(K, S, H, P);
     if (H.pts) { var cs = ['#f0443a', '#ff8a3d', '#ffce1f', '#ffffff', '#ffffff']; for (i = 4; i >= 0; i--) K.disc(H.pin[0], 0.01, H.pin[1], H.pts[i][0], i === 0 ? 'rgba(240,68,58,.35)' : null, cs[i], 'y', near ? 4 : 2.5); }
     if (S.soft && near) slope(K, S, H);
@@ -121,6 +122,7 @@
     t[kindN] = cv; return cv;
   }
   function trees(K, S, H, b) {
+    if (K.three) { trees3(K, H, b); return; }
     var i, bd = K.cs([b.x, b.y, b.z])[2];
     for (i = 0; i < H.trees.length; i++) (function (t) {
       var q = K.p(t[0], 0, t[1]), h = t[3] * 1.06, w = h * 0.67; if (q.d < 1.2 || q.x < -w * q.s || q.x > K.W + w * q.s) return;
@@ -134,6 +136,7 @@
     K.disc(x, 0.004, z, mini ? 0.3 : 0.27, INK, S.soft ? '#fff' : INK, 'y', 2);
     K.put(x, 0, z + 0.05, function () {
       h = mini ? 1.35 : 2.4; k = Math.max(h * q.s, S.ph === 'intro' ? 60 : 54) / q.s; h = k; top = K.p(x, h + lift * 1.2, z); var bot = K.p(x, lift * 1.2, z), L = h * q.s * 0.42, dirW = w[0] * K.R[0] + w[1] * K.R[2] < -0.3 ? -1 : 1, v = Math.sqrt(w[0] * w[0] + w[1] * w[1]), drop = Math.max(0, 0.5 - v * 0.08) * L;
+      if (K.three) { flag3(K, S, x, z, h, lift * 1.2, q, dirW, v, L, drop); return; }
       c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = Math.max(4, q.s * 0.09); c.beginPath(); c.moveTo(bot.x, bot.y); c.lineTo(top.x, top.y); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.6, q.s * 0.045); c.stroke();
       c.beginPath(); c.moveTo(top.x, top.y); for (i = 1; i <= 4; i++) { f = i / 4; c.lineTo(top.x + dirW * L * f, top.y + L * 0.32 * f + drop * f + Math.sin(K.time * (4 + v) + i * 1.3) * L * 0.05); }
       c.lineTo(top.x, top.y + L * 0.64); c.closePath(); c.fillStyle = '#f0443a'; c.fill(); c.strokeStyle = INK; c.lineJoin = 'round'; c.lineWidth = Math.max(2, Math.min(5, L * 0.07)); c.stroke();
@@ -143,9 +146,10 @@
   // ---------- minigolfe ----------
   function miniCourse(K, S, H, P) {
     var i, j, k, w, b, x, z, m, a, t, n, c = K.ctx;
-    K.ground(P.rough); tufts(K, H, P);
+    if (K.three) tufts3(K, H, P, ball(S)); else { K.ground(P.rough); tufts(K, H, P); }
     for (i = 0; i < H.walls.length; i++) {
       w = H.walls[i]; K.poly(flat(w), P.fair);
+      if (K.three) { if (V.ceH !== H) { V.ceH = H; V.ce = []; } b = V.ce[i] || (V.ce[i] = cells(w)); for (j = 0; j < b.length; j++) K.poly(b[j], P.fair2); continue; }
       c.save(); if (K.trace(flat(w))) { c.clip(); b = bounds(w); for (x = Math.floor(b[0]); x < b[2]; x++) for (z = Math.floor(b[1]); z < b[3]; z++) if ((x + z) % 2) K.floor(x, z, x + 1, z + 1, P.fair2); } c.restore();
     }
     for (i = 0; i < H.ponds.length; i++) { K.poly(flat(H.ponds[i]), P.water, INK, 3); b = bounds(H.ponds[i]); for (j = 0; j < 3; j++) { x = b[0] + 0.4 + (j * 0.5) % (b[2] - b[0] - 0.9); z = b[1] + 0.6 + j * 0.9 + Math.sin(K.time * 1.5 + j) * 0.12; K.path([[x, 0, z], [x + 0.2, 0, z + 0.08], [x + 0.45, 0, z]], '#fff', 0.05); } }
@@ -154,7 +158,7 @@
       for (x = b[0] + 0.55; x < b[2] - 0.2; x += 1.05) for (z = b[1] + 0.55; z < b[3] - 0.2; z += 1.05) { k = (K.time * 0.8) % 1 * 0.5 - 0.25; m = Math.sin(a); n = Math.cos(a); var ux = x + m * k, uz = z + n * k; K.path([[ux - m * 0.16 - n * 0.2, 0, uz - n * 0.16 + m * 0.2], [ux + m * 0.1, 0, uz + n * 0.1], [ux - m * 0.16 + n * 0.2, 0, uz - n * 0.16 - m * 0.2]], '#fff', 0.09); }
     }
     K.floor(H.tee[0] - 0.55, H.tee[1] - 0.4, H.tee[0] + 0.55, H.tee[1] + 0.4, '#3dc47c', INK);
-    if (H.tube) { t = H.tube; K.disc(t.x, 0.005, t.z, t.r, INK, '#ff7ac0', 'y', 6); K.disc(t.tx, 0.005, t.tz, t.r * 0.8, INK, '#ff7ac0', 'y', 6); }
+    if (H.tube) { t = H.tube; K.disc(t.x, 0.005, t.z, t.r, INK, '#ff7ac0', 'y', 6); K.disc(t.tx, 0.005, t.tz, t.r * 0.8, INK, '#ff7ac0', 'y', 6); if (K.three) { K.torus([t.x, 0.02, t.z], t.r * 1.05, '#ff7ac0', [0, 1, 0]); K.torus([t.tx, 0.02, t.tz], t.r * 0.85, '#ff7ac0', [0, 1, 0]); } }
     for (i = 0; i < H.walls.length; i++) walls(K, H.walls[i]);
     for (i = 0; i < H.blocks.length; i++) (function (q) { var e = bounds(q), tall = H.mill && Math.abs(e[1] - H.mill.z) < 0.1; if (tall) return; K.put((e[0] + e[2]) / 2, 0, (e[1] + e[3]) / 2, function () { K.box((e[0] + e[2]) / 2, 0, (e[1] + e[3]) / 2, e[2] - e[0], 0.32, e[3] - e[1], '#d9703a', { top: '#ff8a3d', side: '#b4552a' }); }); })(H.blocks[i]);
     for (i = 0; i < H.bumps.length; i++) (function (q, n2) { K.put(q[0], 0, q[1], function () { var hot = V.bump && V.bump.x === q[0] && K.time - V.bump.at < 0.2 ? 1.18 : 1; K.shade(q[0], q[1], q[2] * 1.15, 0.25); K.cyl(q[0], 0, q[1], q[2] * hot, 0.42, '#f1f0ea', n2 % 2 ? '#ff7ac0' : '#3db4f2'); K.disc(q[0], 0.43, q[1], q[2] * 0.5 * hot, '#ffce1f', INK); }); })(H.bumps[i], i);
@@ -163,6 +167,7 @@
     decor(K, H);
   }
   function walls(K, p) {
+    if (K.three) { walls3(K, p); return; }
     var i, n = p.length, a, b, l, nx, nz, area = 0, T = 0.2, h = 0.24, L = [], cam = K.cam, s;
     for (i = 0; i < n; i++) { a = p[i]; b = p[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
     s = area > 0 ? 1 : -1;
@@ -176,6 +181,7 @@
     })(L[i]);
   }
   function mill(K, S, m, wall) {
+    if (K.three) { mill3(K, S, m, wall); return; }
     var b = bounds(wall), y = 2.2, a0 = S.tm * m.sp, i;
     K.put(0, 0, m.z + 0.1, function () {
       var c = K.ctx, r, al = S.ph !== 'intro' && m.z - K.cam.z < 5.6 ? 0.3 : 1;   // perto da câmera fica transparente: a bola tem que aparecer
@@ -193,12 +199,92 @@
       q = K.p(d[0], 0, d[1]); if (q.d < 2.2) return;
       K.put(d[0], 0, d[1], function () {
         var x = d[0], z = d[1]; K.shade(x, z, 0.5, 0.22);
+        if (K.three && d[2] < 3) { deco3(K, x, z, d[2], n, cs); return; }
         if (d[2] === 0) K.sprite(treeArt(n % 2 ? 2 : 0), x, 0, z, 2.1, 3.1);
         else if (d[2] === 1) { K.cyl(x, 0, z, 0.12, 0.3, '#fff'); K.ball(x, 0.75, z, 0.52, '#fff', { mark: function (c, X, Y, R) { c.fillStyle = 'rgba(15,15,20,.18)'; for (var a = 0; a < 9; a++) { c.beginPath(); c.arc(X + (a % 3 - 1) * R * 0.5, Y + (Math.floor(a / 3) - 1) * R * 0.5, R * 0.1, 0, 7); c.fill(); } } }); }
         else if (d[2] === 2) { for (var f = 0; f < 5; f++) { var fx = x + (f % 3 - 1) * 0.4, fz = z + (f % 2) * 0.35, p0 = K.p(fx, 0, fz), p1 = K.p(fx + Math.sin(K.time * 1.4 + f) * 0.04, 0.5 + f % 2 * 0.15, fz); K.ctx.strokeStyle = '#23804a'; K.ctx.lineWidth = Math.max(2, p0.s * 0.05); K.ctx.beginPath(); K.ctx.moveTo(p0.x, p0.y); K.ctx.lineTo(p1.x, p1.y); K.ctx.stroke(); K.ball(fx, 0.55 + f % 2 * 0.15, fz, 0.15, cs[(f + n) % 4]); } }
         else { K.cyl(x, 0, z, 0.06, 1.5, '#fff'); K.poly([[x, 1.5, z], [x + 0.8, 1.28, z], [x, 1.02, z]], cs[n % 4], INK, 2.5); }
       });
     })(D2[i], i);
+  }
+
+  // ---------- 3D (K.three): as mesmas coisas, em sólidos ----------
+  function back3(K, S, P, H) {
+    var c = K.cam, yaw = Math.atan2(K.F[0], K.F[2]), k = K.focal, sea = S.lv === 'praia', i, a, r, x, z, y, h, HF = Math.atan(K.W / 2 / k);
+    function off(a, m) { a = (a - yaw) % 6.2832; if (a > Math.PI) a -= 6.2832; if (a < -Math.PI) a += 6.2832; return Math.abs(a) > HF + m; }
+    K.sky(P.sky[0], P.sky[1]); K.ground(P[H && H.base === 'water' ? 'water' : 'rough']);
+    if (sea) { y = K.horizon(); K.ctx.fillStyle = P.hill[1]; K.ctx.fillRect(0, y - 1, K.W, c.y * k / 430 + 4); }   // faixa de mar lá no fundo
+    if (S.lv === 'perto' && !off(0.25, 0.2)) K.solid('ball', [c.x + Math.sin(0.25) * 700, 700 * K.H * 0.09 / k, c.z + Math.cos(0.25) * 700], [60, 0, 0], [0, 60, 0], [0, 0, 60], '#fff3c4', { ink: false, edge: false, flat: true });
+    for (i = 0; i < 9; i++) { a = i * 0.7 + K.time * 0.004; if (off(a, 0.15)) continue; r = 330 + i % 3 * 40; K.cloud(c.x + Math.sin(a) * r, r * K.H * (0.19 + (i * 7 % 5) * 0.045) / k, c.z + Math.cos(a) * r, 6.5 + i % 3 * 1.6); }
+    if (sea) {
+      for (i = 0; i < 9; i++) { a = i * 0.7 + 0.3; if (off(a, 0.1)) continue; x = c.x + Math.sin(a) * 560; z = c.z + Math.cos(a) * 560; if (i % 3) K.dome(x, 0, z, 46 - i % 2 * 14, 15 - i % 2 * 5, '#5fc08a'); else { a = 6; K.rbox(x, 1.6, z, 20, 4, 6, -yaw, '#f0443a'); K.poly([[x + K.R[0] * 1, 5, z + K.R[2]], [x + K.R[0] * 1, 27, z + K.R[2]], [x + K.R[0] * 12, 6, z + K.R[2] * 12]], '#ffffff', INK, 1.5); K.poly([[x - K.R[0], 5, z - K.R[2]], [x - K.R[0], 22, z - K.R[2]], [x - K.R[0] * 9, 6, z - K.R[2] * 9]], '#ffce1f', INK, 1.5); } }
+      return;
+    }
+    for (r = 0; r < 2; r++) for (i = 0; i < 17; i++) {
+      a = i * 0.3696 + r * 0.19; if (off(a, 0.22)) continue; h = hash(i, r + 5); y = r ? 470 : 590;
+      K.dome(c.x + Math.sin(a) * y, -1, c.z + Math.cos(a) * y, (r ? 95 : 135) + h * 40, (r ? 13 : 30) + h * (r ? 9 : 17), P.hill[r]);
+    }
+  }
+  function tufts3(K, H, P, b) {   // capim: tufos de três folhas, longe da bola
+    var c = K.cam, i, j, x, z, q, h, n = 0, e, mini = H.mini, gx = Math.round((c.x + K.F[0] * 17) / 4), gz = Math.round((c.z + K.F[2] * 17) / 4);
+    for (i = -7; i <= 7; i++) for (j = -4; j <= 7; j++) {
+      h = hash(gx + i, gz + j); x = (gx + i + h) * 4; z = (gz + j + hash(gz + j, gx + i)) * 4; q = K.p(x, 0, z);
+      if (q.d < 3 || q.d > 42 || q.x < -20 || q.x > K.W + 20 || n > 48) continue; if (Math.abs(x - b.x) + Math.abs(z - b.z) < 2.5) continue;
+      if (mini) { for (e = 0; e < H.walls.length; e++) if (inside(H.walls[e], x, z)) break; if (e < H.walls.length) continue; } else if (kind(H, x, z) !== 'rough') continue;
+      n++; h = 0.2 + h * 0.14; for (e = -1; e < 2; e += 2) K.cone([x + e * 0.07, 0, z], [x + e * 0.17, h * (e > 0 ? 1.25 : 1), z], 0.075, P.rough2, { ink: false, edge: false });
+    }
+  }
+  function palm(K, x, z, h, far, i) {
+    var w = Math.sin(K.time * 1.3 + i) * 0.02 * h, b = h * 0.09, a = [x - b, 0, z], m, p, e, n = far ? 5 : 7, N = far ? 2 : 4, t, r, s, L = h * 0.33;
+    for (e = 1; e <= N; e++) { t = e / N; m = [x - b + (b + w) * (1 - (1 - t) * (1 - t)), h * 0.74 * t, z]; K.rod(a, m, h * (0.042 - t * 0.012), e % 2 ? '#c98b4b' : '#b87a3e'); a = m; }
+    for (e = 0; e < n; e++) { r = e / n * 6.2832 + i; s = Math.sin(r); t = Math.cos(r); p = e % 2 ? 0.25 : 0.55; K.solid('ball', [a[0] + s * L * 0.62, a[1] + h * 0.05 - p * L * 0.3, a[2] + t * L * 0.62], [s * L * 0.72, -p * L * 0.6, t * L * 0.72], [s * p * h * 0.018, h * 0.022, t * p * h * 0.018], [t * h * 0.07, 0, -s * h * 0.07], e % 2 ? '#2f9e57' : '#3fbf6b'); }
+    K.ball(a[0], a[1], a[2] - h * 0.02, h * 0.045, '#7a4a21');
+  }
+  function plant(K, k, x, z, h, far, i) { if (k === 2) palm(K, x, z, h, far, i); else if (k === 1) K.pine(x, 0, z, h / 3.4, i % 3 ? '#379a60' : '#2b8250'); else K.tree(x, 0, z, h / 3.05, i % 3 ? '#3aa75c' : '#4cb868'); }
+  function trees3(K, H, b) {
+    var i, t, q, h, bd = K.cs([b.x, b.y, b.z])[2];
+    for (i = 0; i < H.trees.length; i++) { t = H.trees[i]; q = K.p(t[0], 0, t[1]); h = t[3] * 1.06; if (q.d < 1.2 || q.x < -h * 0.4 * q.s || q.x > K.W + h * 0.4 * q.s) continue; if (q.d < 130) K.shade(t[0], t[1], t[2] * 0.8, 0.2); if (q.d < bd + 1 && q.d < 24) K.ctx.globalAlpha = 0.3; plant(K, t[4] || 0, t[0], t[1], h, q.d > 80, i); K.ctx.globalAlpha = 1; }
+  }
+  function sand3(K, p, P) {   // banco de areia: fundo mais escuro e beirada de grama
+    var o = [], i, n = p.length, x = 0, z = 0, a, b; for (i = 0; i < n; i++) { x += p[i][0] / n; z += p[i][1] / n; }
+    K.poly(flat(p), P.sand, null); for (i = 0; i < n; i++) o.push([x + (p[i][0] - x) * 0.7, 0, z + (p[i][1] - z) * 0.7]); K.poly(o, '#f5cf85', null);
+    if (K.p(x, 0, z).d > 130) { K.path(flat(p).concat([[p[0][0], 0, p[0][1]]]), P.fair2, 0.5); return; }
+    for (i = 0; i < n; i++) { a = p[i]; b = p[(i + 1) % n]; K.rod([a[0], 0, a[1]], [b[0], 0, b[1]], 0.16, P.fair2, { edge: false }); }
+  }
+  function flag3(K, S, x, z, h, lift, q, dirW, v, L, drop) {
+    var R = K.R, p = [], i, f, r = Math.max(0.028, 1.7 / q.s), t = h + lift, s = L / q.s; drop /= q.s;
+    K.rod([x, lift, z], [x, t, z], r, '#fff'); K.ball(x, t, z, r * 2, '#ffce1f');
+    function at(u, y) { p.push([x + R[0] * u * dirW, y, z + R[2] * u * dirW]); }
+    at(0, t - s * 0.04); for (i = 1; i <= 4; i++) { f = i / 4; at(s * f, t - s * (0.04 + 0.32 * f) - drop * f - Math.sin(K.time * (4 + v) + i * 1.3) * s * 0.05); } at(0, t - s * 0.66);
+    K.poly(p, '#f0443a', INK, Math.max(1.5, Math.min(4, L * 0.06)));
+  }
+  function cells(w) {   // xadrez do tapete, já cortado no formato da pista
+    var b = bounds(w), o = [], x, z, p, k, i, q, A, B, a, u, v, t;
+    for (x = Math.floor(b[0]); x < b[2]; x++) for (z = Math.floor(b[1]); z < b[3]; z++) if ((x + z) % 2) {
+      p = w; for (k = 0; k < 4 && p.length; k++) { q = []; a = k >> 1; for (i = 0; i < p.length; i++) { A = p[i]; B = p[(i + 1) % p.length]; t = (a ? z : x) + k % 2; u = k % 2 ? t - A[a] : A[a] - t; v = k % 2 ? t - B[a] : B[a] - t; if (u >= 0) q.push(A); if ((u >= 0) !== (v >= 0)) { u = u / (u - v); q.push([A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u]); } } p = q; }
+      if (p.length > 2) o.push(flat(p));
+    }
+    return o;
+  }
+  function walls3(K, p) {
+    var i, n = p.length, a, b, l, ux, uz, area = 0, s, T = 0.2;
+    for (i = 0; i < n; i++) { a = p[i]; b = p[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } s = area > 0 ? 1 : -1;
+    for (i = 0; i < n; i++) { a = p[i]; b = p[(i + 1) % n]; l = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])) || 1; ux = (b[0] - a[0]) / l; uz = (b[1] - a[1]) / l; K.rbox((a[0] + b[0]) / 2 + s * uz * T / 2, 0.12, (a[1] + b[1]) / 2 - s * ux * T / 2, l + T * 2, 0.24, T, Math.atan2(-uz, ux), '#a86c38', { top: '#e0a458' }); }
+  }
+  function mill3(K, S, m, wall) {
+    var b = bounds(wall), y = 2.2, i, r, sx, cy, al = S.ph !== 'intro' && m.z - K.cam.z < 5.6 ? 0.3 : 1, z = m.z, h = m.w / 2 + 0.25, B = z + 1.4, M = z + 0.7, W = '#f1f0ea', D = '#cfcdc2', o = { top: '#ff7ac0', side: D };
+    K.box((b[0] - m.w / 2) / 2, 0, M, -m.w / 2 - b[0], 0.75, 1.4, W, o); K.box((b[2] + m.w / 2) / 2, 0, M, b[2] - m.w / 2, 0.75, 1.4, W, o);
+    K.ctx.globalAlpha = al;
+    if (al === 1) { K.poly([[h, 0.75, B], [-h, 0.75, B], [-0.62, 2.4, B - 0.1], [0.62, 2.4, B - 0.1]], D, INK, 2); K.poly([[-h, 0.75, z], [-h, 0.75, B], [-0.62, 2.4, B - 0.1], [-0.62, 2.4, z]], W, INK, 2); K.poly([[h, 0.75, z], [h, 0.75, B], [0.62, 2.4, B - 0.1], [0.62, 2.4, z]], D, INK, 2); K.poly([[-0.85, 2.36, z - 0.03], [-0.85, 2.36, B], [0, 3.2, M]], '#ff6a5e', INK, 2); K.poly([[0.85, 2.36, z - 0.03], [0.85, 2.36, B], [0, 3.2, M]], '#b8322a', INK, 2); }
+    K.poly([[-h, 0.75, z], [h, 0.75, z], [0.62, 2.4, z], [-0.62, 2.4, z]], W, INK, 2.5); K.poly([[-0.85, 2.36, z - 0.03], [0.85, 2.36, z - 0.03], [0, 3.2, M]], '#f0443a', INK, 2.5); K.disc(0, 1.35, z - 0.01, 0.2, '#3db4f2', INK, 'z');
+    for (i = 0; i < 4; i++) { r = (S.tm * m.sp + i * 90) * Math.PI / 180; sx = Math.sin(r); cy = -Math.cos(r); K.rod([0, y, z - 0.1], [sx * 2.06, y + cy * 2.06, z - 0.1], 0.035, '#8a5a2e'); K.solid('box', [sx * 1.28, y + cy * 1.28, z - 0.13], [sx * 1.6, cy * 1.6, 0], [cy * 0.36, -sx * 0.36, 0], [0, 0, 0.05], i % 2 ? '#ffce1f' : '#ff8a3d'); }
+    K.ball(0, y, z - 0.16, 0.15, '#f0443a'); K.ctx.globalAlpha = 1;
+  }
+  function deco3(K, x, z, d, n, cs) {
+    var f, fx, fz, h, a, e;
+    if (d === 0) plant(K, n % 2 ? 2 : 0, x, z, 3.1, 0, n);
+    else if (d === 1) { K.cyl(x, 0, z, 0.12, 0.3, '#fff'); K.ball(x, 0.75, z, 0.52, '#fff'); for (f = 0; f < 9; f++) { a = (f % 3 - 1) * 0.55 + Math.atan2(K.cam.x - x, K.cam.z - z); e = (Math.floor(f / 3) - 0.6) * 0.5; K.solid('dot', [x + Math.sin(a) * Math.cos(e) * 0.5, 0.75 + Math.sin(e) * 0.5, z + Math.cos(a) * Math.cos(e) * 0.5], [0.05, 0, 0], [0, 0.05, 0], [0, 0, 0.05], '#cfd2dc', { ink: false, edge: false }); } }
+    else for (f = 0; f < 5; f++) { fx = x + (f % 3 - 1) * 0.4; fz = z + (f % 2) * 0.35; h = 0.55 + f % 2 * 0.15; a = fx + Math.sin(K.time * 1.4 + f) * 0.04; K.rod([fx, 0, fz], [a, h, fz], 0.025, '#23804a'); for (e = 0; e < 5; e++) K.solid('dot', [a + Math.cos(e * 1.257) * 0.11, h + Math.sin(e * 1.257) * 0.11, fz], [0.08, 0, 0], [0, 0.08, 0], [0, 0, 0.05], cs[(f + n) % 4]); K.ball(a, h, fz - 0.03, 0.07, '#fff3c4'); }
   }
 
   // ---------- jogada ----------
@@ -214,7 +300,7 @@
   }
   function guide(K, S, b, H) {   // linha da mira e alvo no chão
     if (S.ph !== 'aim') return;
-    var dx = Math.sin(S.dir), dz = Math.cos(S.dir), i, t, u, x, z, c = K.ctx, col = K.color(S.cur), P2, q, s, n;
+    var dx = Math.sin(S.dir), dz = Math.cos(S.dir), i, t, u, x, z, c = K.ctx, col = K.color(S.cur), P2, q, s, n, q3;
     if (S.soft) {
       P2 = [[b.x, 0, b.z]]; for (i = 0; i < S.ln.length; i += 2) P2.push([S.ln[i], 0, S.ln[i + 1]]);
       K.path(P2, 'rgba(15,15,20,.55)', 0.12); K.path(P2, '#fff', 0.065);
@@ -224,8 +310,9 @@
     x = b.x + dx * S.td; z = b.z + dz * S.td;
     K.line([b.x + dx * 1.2, 0.01, b.z + dz * 1.2], [x, 0.01, z], 'rgba(15,15,20,.4)', 0.34); K.line([b.x + dx * 1.2, 0.01, b.z + dz * 1.2], [x, 0.01, z], '#fff', 0.2);
     var top = S.td * 0.2 + 3; c.fillStyle = '#ffce1f'; c.strokeStyle = INK;   // arco da bola
-    for (i = 1; i < 18; i++) { t = (i + K.time * 1.2 % 1) / 18; q = K.p(b.x + dx * S.td * t, 4 * top * t * (1 - t), b.z + dz * S.td * t); if (q.d < 3) continue; s = Math.max(3, 0.16 * q.s); c.lineWidth = 1.5; c.beginPath(); c.arc(q.x, q.y, s, 0, 7); c.fill(); c.stroke(); }
+    for (i = 1; i < 18; i++) { t = (i + K.time * 1.2 % 1) / 18; q3 = [b.x + dx * S.td * t, 4 * top * t * (1 - t), b.z + dz * S.td * t]; q = K.p(q3[0], q3[1], q3[2]); if (q.d < 3) continue; s = Math.max(3, 0.16 * q.s); if (K.three) { K.ball(q3[0], q3[1], q3[2], s / q.s, '#ffce1f'); continue; } c.lineWidth = 1.5; c.beginPath(); c.arc(q.x, q.y, s, 0, 7); c.fill(); c.stroke(); }
     q = K.p(x, 0, z); s = Math.max(2.4, 26 / q.s); K.disc(x, 0.01, z, s, 'rgba(255,206,31,.45)', col, 'y', 5); K.disc(x, 0.01, z, s * 0.35, col, INK, 'y', 2);
+    if (K.three) { u = (14 + Math.abs(Math.sin(K.time * 4)) * 8) / q.s; n = 1 / q.s; K.cone([x, u + 20 * n, z], [x, u, z], 15 * n, col); K.rod([x, u + 20 * n, z], [x, u + 38 * n, z], 6 * n, col); return; }
     c.save(); c.translate(q.x, q.y - 14 - Math.abs(Math.sin(K.time * 4)) * 8); c.beginPath(); c.moveTo(0, 0); c.lineTo(-15, -20); c.lineTo(-6, -20); c.lineTo(-6, -38); c.lineTo(6, -38); c.lineTo(6, -20); c.lineTo(15, -20); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.restore();
   }
   function balls(K, S, H, b) {
@@ -306,9 +393,9 @@
     title: 'Golfe', color: '#35d07f', bg: '#79cf62', lerp: ['x', 'y', 'z', 'm', 'td', 'pt', 'tm', 'dp'], angles: ['aim'], snap: 6, delay: 0.04, camera: camera,
     draw: function (K, S, G, C) {
       var H = fresh(S, C), P = pal(S), b = ball(S);
-      back(K, S, P); if (!H) { K.ground(P.rough); return; }
+      if (K.three) back3(K, S, P, H); else back(K, S, P); if (!H) { K.ground(P.rough); return; }
       if (H.mini) miniCourse(K, S, H, P); else { course(K, S, H, P); trees(K, S, H, b); }
-      if (H.pts) { var i, q = K.p(H.pin[0], 0, H.pin[1]); if (q.d < 60) for (i = 1; i < 4; i++) { q = K.p(H.pin[0] + H.pts[i][0] * 0.88, 0, H.pin[1]); K.text(String(H.pts[i][1]), q.x, q.y, Math.max(16, Math.min(34, q.s)), '#fff', 'center', INK); } }
+      if (H.pts) { var i, q = K.p(H.pin[0], 0, H.pin[1]); if (q.d < 60) for (i = 1; i < 4; i++) { q = K.p(H.pin[0] + H.pts[i][0] * 0.88, 0, H.pin[1]); if (K.three) { var im = K.label(String(H.pts[i][1]), '#fff', INK), hh = Math.max(20, Math.min(42, q.s * 1.2)) / q.s; K.pic(im, [H.pin[0] + H.pts[i][0] * 0.88, hh / 2, H.pin[1]], hh * im.width / im.height, hh); } else K.text(String(H.pts[i][1]), q.x, q.y, Math.max(16, Math.min(34, q.s)), '#fff', 'center', INK); } }
       guide(K, S, b, H); flag(K, S, H, b); golfer(K, S, b, C); balls(K, S, H, b);
     },
     over: function (K, S, G, C) {
