@@ -81,6 +81,7 @@ O que o núcleo já resolve para todos os jogos:
 | `games/impostor` | Impostor — todo mundo recebe a mesma palavra, menos o(s) impostor(es); com ou sem dica; dicas, discussão, votação e chance final |
 | `games/palavrasecreta` | Palavra Secreta — estilo Mega Senha: em times, um vê a palavra e dá dicas em voz alta, o colega adivinha; ACERTOU/PASSAR no celular, cronômetro e placar na TV |
 | `games/ultimodepe` | Último de Pé — memória espacial e ação simultânea, 2–8. 🐧 Pinguins (dash com força no gelo, quem cai na água sai) ou 🤠 Tiroteio (todo mundo atira junto). O servidor resolve a rodada; celular em tela cheia |
+| `games/ito` | ITO — cartas em equipe: cada um recebe um número secreto de 1 a 100 e dá uma dica do tema; a mesa monta a fila do menor para o maior e divide 3 vidas. 2, 3 ou 5 níveis |
 | `games/top10` | Top 10 — um ranking de dez que ninguém vê. Cada um fala um item na ordem; quem duvidar do anterior revela a lista, a turma vota e alguém perde uma das 4 vidas. Com TV ou só nos celulares, e com um celular só no modo mediador |
 | `games/cratecrush` | Crate Crush — briga em arena estilo Crash Bash, 1–4 + CPU: pegue e jogue caixas, TNT com 3-2-1, Nitro, chute e pulo. Jungle, Space (buracos no chão), Snow (gelo e pinguim) e Drain Bash (armas) |
 | `games/polarpush` | Polar Push — empurra-empurra de urso no gelo, 1–4 + CPU: investida com medidor, contra-ataque, pendurado na borda. Polar, Tilt (gangorra e morsa), Melt (ilha derretendo) e Manic Panic (bombas) |
